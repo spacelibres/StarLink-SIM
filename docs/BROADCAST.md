@@ -48,6 +48,25 @@
 | 02 | 18 | 41,512 | 除标签外读取偏移 1 的四字节字段，和 08 5D 首项取差。余下部分用途未明 |
 | 01 | 28 | 16,690 | 重复帧号、内长、序号、组共享值、细值候选和新版尾表 |
 
+<a id="slots"></a>
+
+## 参考向量之后的时隙候选
+
+![U03 时隙表 / Slot table](images/slots.png)
+
+U03 · UT 250 MS/s · [数据来源与许可 / Data credit and license](NOTICES.md)
+
+在第 02 区按 B 再按 Page Down。金色行中 +0 是紧接参考向量的字节，W 是计时字，i0..13 给出按时间候选顺序排列的十六进制数字。对本版两组 163 字节的 00 记录，向量为字节 [103,127)，+0 在 127，W 在 [128,130)，候选表在 [130,137)。135 字节分支的相对位置相同，三个起点各提前 28 字节。156 字节布局不套用该表。表和 +0 保留为探索性读数，仍计入未归类范围。没有证据将 +0 等同于外部图表的 A。
+
+依据本地实验 E137–E139，W 按小端解释。仅检验 W = 2K + 512⌈K/8⌉ 且 1 ≤ K < 53 的普通帧。每字节低半字节在先。第 i 组的第 d 位对应 F + 4i + d，其中 1 ≤ i ≤ 13，0 ≤ d < 4，4i + 3 < K。跳过多位置位组、零字、重载帧和越界组。仅与同录播、同卫星编号、同 GPS 锚点、到达差误差不超过 0.05 帧的实收记录配对。点击 HTML 图册中 1 或 0 列的链接查看对应帧。
+
+| 录播 / Capture | 帧 / Frames | +0 | 置位配对 / Set pairs | 清零配对 / Clear pairs | 不同参考点 / Distinct references |
+|---|---:|---:|---:|---:|---:|
+| L · 480 MS/s | 18 | 0x79 | 32 | 73 | 1 |
+| U · 250 MS/s | 10 | 0x6B | 28 | 0 | 1 |
+
+分母为可配对的源帧与后续实收帧组合。同一目标可以重复出现，不能按独立事件计算准确率。L 中清零位也收到帧。两份录播各自的参考点均不变，缺少跨小区转移样本。图册同时列出 F 对 53 和 57 的余数。现有短录播不足以独立确定周期，外部图的 C 是否与 F 同义尚未证实。复核用 `cargo test --locked --release --test archive slot_ -- --include-ignored`，须提供两份固定输入。
+
 ## 同源数据内的规律
 
 480 MS/s 的 18 帧连续，F 从 4333 增至 4350。按 F 对 4 取余，02 的长度与差值分别如下。查看全样本后做回顾性检查，用 L00–L03 建表，L04–L17 的二元组命中 14/14。相位移动 1、2、3 时各命中 0/14。该规律没有参与接收或选择边界，也没有独立旧版录波验证。250 MS/s 未观测到 02，不能跨版本套用。
@@ -74,6 +93,16 @@
 Lean 的 padding_unique 和 unit_key_bound 分别证明给定容量与记录长度时填充长度唯一、60 位单元内的十四位字段位于尾表之前。Rust 另测坏目录、越界、末尾非零、计数和尾表扰动。形式证明没有覆盖整套接收机，也没有证明协议语义。
 
 ## English
+
+<a id="slot-checks"></a>
+
+### Slot candidates after the reference vector
+
+Press B then Page Down in region 02. In the gold row, +0 is the raw byte after the vector, W is the timing word and i0..13 lists hex digits in candidate time order. In a 163-byte 00 record the vector spans [103,127), followed by byte 127, W at [128,130) and seven bytes at [130,137). For 135 bytes subtract 28 from each offset. Exclude the 156-byte layout. The adjacent byte and table remain exploratory and count as unmapped. The external chart's A has no established mapping to +0.
+
+Following local experiments E137–E139, require little-endian W = 2K + 512⌈K/8⌉ with 1 ≤ K < 53. Read low nibbles first. Bit d of group i proposes F + 4i + d, with 1 ≤ i ≤ 13, 0 ≤ d < 4 and 4i + 3 < K. Exclude multi-bit groups, inactive words, reloads and incomplete groups. Match within one capture, satellite ID and GPS anchor, allowing 0.05 frame arrival error. Follow links under 1 or 0 in the HTML atlas.
+
+The [table](#slots) counts source–observation pairs. Repeated targets prevent interpreting the counts as independent accuracy trials. Legacy has 73 received pairs at clear bits. Each recording contains only one reference, so cell changes cannot be tested. The atlas shows F modulo 53 and 57 separately. Neither short recording establishes a period independently or proves that F equals the external chart's C. Reproduce with both pinned inputs and `cargo test --locked --release --test archive slot_ -- --include-ignored`.
 
 Select region 02 and press B. Page Up and Page Down show the directory, entries, groups and unmapped spans. Left/right change frames. The CLI shortcut above opens UT page 3. Expand region 02 in the offline atlas for the same evidence.
 

@@ -531,6 +531,17 @@ fn show_broadcast(
         ));
     }
     let dir = b.records[0].start;
+    if let Some(a) = &t.after_ground {
+        info.push((
+            GOLD,
+            format!(
+                "00  +0 {:02X}  W {:04X}  i0..13 {}",
+                a.adjacent_byte,
+                a.timing_word,
+                a.digits()
+            ),
+        ));
+    }
     table.push((MINT, "CRC24".to_string(), 0, dir));
     for r in &b.records {
         let label = match &r.detail {

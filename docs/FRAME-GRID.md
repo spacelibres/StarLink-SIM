@@ -45,7 +45,7 @@ U 文件用 StarlinkBeacon E025/E067 的已知符号模板。末 60 点选择相
 
 ## 逐点复查与验证
 
-v9.json 固定索引含 v9.bin 的 SHA-256。二进制按同一源的 states 顺序存放，最后追加 edge。每条记录按 r 递增连续保存 grid.observed 对小端 float32 I、Q，无填零。L00 在二进制中位于末尾，在图册中排首位。JSON 的 atlas 以 GPS 字符串关联。只有原始 IQ 和索引散列都匹配才使用缓存。
+v10.json 固定索引含 v10.bin 的 SHA-256。二进制按同一源的 states 顺序存放，最后追加 edge。每条记录按 r 递增连续保存 grid.observed 对小端 float32 I、Q，无填零。L00 在二进制中位于末尾，在图册中排首位。JSON 的 atlas 以 GPS 字符串关联。只有原始 IQ 和索引散列都匹配才使用缓存。
 
 Lean 证明扁平索引单射、每帧容量和减去共同基准时的比较等价。Rust 遍历全部 307200 个时频位置检查非导频正反映射，并与 E174 归档逐帧比较头部。上述验证未证明浮点接收机、时钟物理真值或任何未识别的业务含义。
 
@@ -77,4 +77,4 @@ L02 has five M5 words and H2 at [10468,10924). Next are 10 × 1, 28 × 50, 37 ×
 
 All 18 leading BPSK runs match Table I under this mapping. For the independent suffix search after H2, compare a fixed (1+i)/√2 symbol against four- and sixteen-point alphabets at 0° and 45° using cumulative equal-weight log likelihood differences. Scales 0.01/0.02/0.04 match 9/16/15 endpoints. At 0.02, L07 and L08 predictions are late by two and one positions. L02 at 0.01 gives 299192, unlike the paper. The other two give 296995. No scaling was tuned to match the header. In U the last 60 points fit phase and gain, and the preceding 60 are held out. Require phase agreement, improvement ≥0.80 and ≥0.10 over constant. Held-out scores are about 0.965–0.972 on nine bodies. Phase alone cannot resolve whole periods.
 
-The v9 JSON records the binary digest. The binary stores little-endian f32 I/Q pairs in r order, states then edge, without padding. L00 is last in storage and first on screen. Match using GPS strings. Rust tests cover 307200 positions and E174 headers. Lean checks index injectivity, capacity and score ordering under common subtraction. Neither validates physical time or service semantics.
+The v10 JSON records the binary digest. The binary stores little-endian f32 I/Q pairs in r order, states then edge, without padding. L00 is last in storage and first on screen. Match using GPS strings. Rust tests cover 307200 positions and E174 headers. Lean checks index injectivity, capacity and score ordering under common subtraction. Neither validates physical time or service semantics.

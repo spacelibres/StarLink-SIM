@@ -2,7 +2,7 @@
 
 # StarLink-SIM
 
-**v0.1.15** · Rust 2024 · [中文](#zh) · [English](#en) · [研究文档 / Research](#research) · [版本记录 / Changelog](CHANGELOG.md)
+**v0.1.16** · Rust 2024 · [官网 / Website](https://spacelibres.github.io/StarLink-SIM/) · [下载 / Releases](https://github.com/spacelibres/StarLink-SIM/releases/latest) · [中文](#zh) · [English](#en) · [研究文档 / Research](#research) · [版本记录 / Changelog](CHANGELOG.md)
 
 离线查看 Ku 波段录播中的 OFDM 资源、星座和校验结果，或按 UTC 回放 S 波段功率谱。所有分析在本机运行。
 
@@ -15,6 +15,8 @@ Inspect Ku-band OFDM resources, constellations and checks offline, or replay S-b
 <a id="zh"></a>
 
 ## 中文
+
+在 [Releases](https://github.com/spacelibres/StarLink-SIM/releases) 选择对应的系统包，核对 SHA256SUMS 后解压。Windows 运行 `starlink-sim.exe`，Linux 和 Apple Silicon Mac 在解压目录运行 `./starlink-sim`。程序未做平台签名或公证。下载包不含录播。要检查 Code 5 时隙，载入 Ku 数据后按 G，选择第 02 区，按 B 再按 Page Down。详见[字段与交叉检查](docs/BROADCAST.md#slots)。
 
 ### 从一个可以复现的例子开始
 
@@ -33,7 +35,7 @@ cargo run --release --locked -- --video --lang zh-CN --time 15.4 --paused
 
 ### 选择输入
 
-- **Ku 单源**。按下方[输入清单](#inputs)取得模型和公开的 250 MS/s 文件，再运行帧格示例。首次重建按固定 SHA-256 检查输入，在本机生成 v9 索引。只加载一份录播也可用，另一来源不会产生实测数据。
+- **Ku 单源**。按下方[输入清单](#inputs)取得模型和公开的 250 MS/s 文件，再运行帧格示例。首次重建按固定 SHA-256 检查输入，在本机生成 v10 索引。只加载一份录播也可用，另一来源不会产生实测数据。
 - **Ku 双源**。另需散列匹配的旧版 `data/Starlink_Downlink_IQ.npy`。两份文件都在默认目录且无参数时打开 L02。监测台有 26 个跟踪帧，图册另列两条边界记录。八个窗口交替复用两份异步录播，偏移为各自时长的 0、¼、½、¾。不能把它们当作八路同步测量。
 - **S 波段**。使用 Scott Tilley 2025 年 10 月的 18,405 个 BIN，按每条 UTC 和积分时长索引，读取 1,104,286 条完整谱。末文件保留 46 条，忽略 17,088 个不完整字节。原始文件是功率谱，缺少复数相位，无法从中恢复 Ku 帧、M28 或终端身份。见[回放说明](docs/SBAND.md)。
 
@@ -53,13 +55,15 @@ cargo run --release --locked -- --video --lang zh-CN --time 15.4 --paused
 
 ## English
 
+Choose a platform archive from [Releases](https://github.com/spacelibres/StarLink-SIM/releases), verify SHA256SUMS and extract. Run `starlink-sim.exe` on Windows or `./starlink-sim` from the extracted directory on Linux or Apple Silicon Macs. Packages have no publisher signature or notarization. Supply recordings separately. To inspect Code 5 slots with Ku data, press G, select region 02, press B then Page Down. See the [field checks](docs/BROADCAST.md#slot-checks).
+
 ### First run
 
 Clone and build with the commands above using stable Rust with edition 2024 support. The first build fetches crates and the pinned Git dependency. For an English demo use `cargo run --release --locked -- --video --lang en --time 15.4 --paused`. No captures ship here. The demo models power, history and counters. Missing observations stay blank. The app does not connect to an SDR.
 
 ### Choosing data
 
-- **One Ku capture.** Fetch the models and UT file below. Rebuilding validates the input hashes and creates local v9 indices. A second capture is optional.
+- **One Ku capture.** Fetch the models and UT file below. Rebuilding validates the input hashes and creates local v10 indices. A second capture is optional.
 - **Two Ku captures.** Supply the pinned Legacy NPY as well. With both captures and no arguments the app opens L02. The monitor has 26 tracked frames. The atlas adds two edge entries. Eight views alternate the two asynchronous sources, with offsets of 0, ¼, ½ and ¾ of each duration. They do not constitute eight simultaneous measurements.
 - **S band.** The October 2025 Scott Tilley archive has 18,405 files and 1,104,286 complete spectra. Replay uses each UTC start and integration duration. Forty-six records survive in the last file. The remaining 17,088 bytes are incomplete. Power alone cannot recover complex phase, Ku frames, M28 or terminal identity. See the [S-band guide](docs/SBAND.md).
 
@@ -148,9 +152,9 @@ lake exe cache get
 lake build
 ```
 
-标签检查需干净工作树和完整注释标签历史。另在仓库根目录使用下列命令验证两份固定 Ku 数据，S 波段测试见专页。持续集成流程见 [verify.yml](.github/workflows/verify.yml)。[Lean 文件](formal/Downlink.lean) 的 33 条定理或引理只覆盖所列数学命题，不证明接收机、浮点实现、卫星身份或业务含义。
+标签检查需干净工作树和完整注释标签历史。另在仓库根目录使用下列命令验证两份固定 Ku 数据，S 波段测试见专页。持续集成流程见 [verify.yml](.github/workflows/verify.yml)。[Lean 文件](formal/Downlink.lean) 的 35 条定理或引理只覆盖所列数学命题，不证明接收机、浮点实现、卫星身份或业务含义。
 
-The tag check requires a clean full clone with annotated releases. In the repository root, the additional command below exercises both pinned Ku captures. S-band tests are described separately. See [CI](.github/workflows/verify.yml). The 33 theorems or lemmas in [Lean](formal/Downlink.lean) cover the stated mathematical claims only. They do not certify the receiver, floating-point implementation, satellite identity or service semantics.
+The tag check requires a clean full clone with annotated releases. In the repository root, the additional command below exercises both pinned Ku captures. S-band tests are described separately. See [CI](.github/workflows/verify.yml). The 35 theorems or lemmas in [Lean](formal/Downlink.lean) cover the stated mathematical claims only. They do not certify the receiver, floating-point implementation, satellite identity or service semantics.
 
 ```sh
 cargo test --release --locked -- --include-ignored --skip annotated_release --skip all_recordings --skip local_player_controls

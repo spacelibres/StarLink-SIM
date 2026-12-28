@@ -744,7 +744,7 @@ fn main() -> anyhow::Result<()> {
             "edge":"separate from replay counts, Legacy leading PSS incomplete, UT last body truncated",
             "signal_ends":"Legacy onset by Eq. 17, nu=[0.01,0.02,0.04], fixed point (1+i)/sqrt(2)",
             "periodic":"UT E067 signed period 60, independent phase test before refinement",
-            "iq":"v9.bin interleaved little-endian f32 I/Q, states in order followed by edge, observed pairs each"},
+            "iq":"v10.bin interleaved little-endian f32 I/Q, states in order followed by edge, observed pairs each"},
             "virtual_lanes":if captures.len()==2 {(0..8).map(|i|{
                 let(c,ms)=replay::cursor(&captures,i,0.);
                 serde_json::json!({"lane":i+1,"source":c.profile.spec().0,"offset_ms":ms,"period_ms":c.duration_ms})

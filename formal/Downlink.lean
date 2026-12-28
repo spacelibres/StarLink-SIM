@@ -218,4 +218,19 @@ theorem sband_spacing (k : ℝ) : sbandHz (k+1) - sbandHz k = 520834 / 5208 := b
   unfold sbandHz
   ring
 
+-- Candidate slot arithmetic only. No claim about the content of the message.
+theorem slot_before_boundary (f i d k : ℤ) (g : 1 ≤ i) (lo : 0 ≤ d) (hi : d < 4)
+    (inside : 4*i+3 < k) : f < f+4*i+d ∧ f+4*i+d < f+k := by
+  constructor <;> linarith
+
+theorem slot_unique (i j d e : ℤ) (d0 : 0 ≤ d) (d4 : d < 4)
+    (e0 : 0 ≤ e) (e4 : e < 4) (same : 4*i+d = 4*j+e) :
+    i = j ∧ d = e := by
+  have h : i = j := by
+    rcases lt_trichotomy i j with a | a | a
+    · linarith
+    · exact a
+    · linarith
+  exact ⟨h, by linarith⟩
+
 end Downlink

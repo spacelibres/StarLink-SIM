@@ -1,5 +1,11 @@
 # 版本记录 · Changelog
 
+## 0.1.16
+
+新增三平台发布包构建和官网入口。v10 索引保存 Code 5 参考向量后的原始字节、计时字和 14 个半字节。图册逐帧核对同时间轴的后续记录。两份录播均无小区切换真值。
+
+Build desktop packages for three platforms and link the project site. The v10 index records the byte after the Code 5 reference vector, the timing word and 14 nibbles. The atlas links later observations on the same timeline. Neither capture supplies cell handover ground truth.
+
 ## 0.1.15
 
 使用官方 VI 的 Aurora Jump 深色方案，新增 23 个桌面语言选项和 F2 菜单，分开排版从右向左的文字与数值单位。补齐中英文研究文档、界面实截图和 HTML 报告英文说明。

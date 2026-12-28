@@ -770,6 +770,46 @@ fn history(out: &mut String, cs: &[Capture]) -> Result<()> {
     out.push_str("</table></div></details></section>");
     Ok(())
 }
+fn slot_audit(out: &mut String, c: &Capture) -> std::fmt::Result {
+    out.push_str("<details><summary>Code 5 · 参考点后的时隙候选 / Slot candidates after the reference</summary>
+    <p>+0 是紧邻参考向量的原始字节。W 为小端计时字。每个十六进制数字代表一组，低半字节在先。只列同星、同时间锚、到达差在 0.05 帧内的后续实收帧。1 和 0 分列置位和清零，空列不代表静默。两种取余仅用于比较，不能推出小区编号或切换。</p>
+    <p lang='en'>+0 is the byte following the reference vector. W is little endian. Each hex digit is a group, low nibble first. For complete future groups before the countdown boundary, columns 1 and 0 link to later observations on the same satellite and time anchor within 0.05 frame of the expected lag. Missing observations do not imply silence. The remainders are diagnostic. Cell IDs and handovers are unverified.</p>
+    <div class='wrap'><table><tr><th>帧 / Frame</th><th>F</th><th>F mod 53</th><th>F mod 57</th><th>+0 hex</th><th>W hex</th><th>K</th><th>J</th><th>i = 0 … 13</th><th>1</th><th>0</th></tr>");
+    for (i, f) in c.atlas().enumerate() {
+        let t = &f.ofdm.clock;
+        let Some(a) = &t.after_ground else { continue };
+        let name = title(c.profile, i);
+        let n = t.counter;
+        write!(
+            out,
+            "<tr><td><a href='#{name}'>{name}</a></td><td>{n}</td><td>{}</td><td>{}</td><td>{:02X}</td><td>{:04X}</td><td>{}</td><td>{}</td><td><code>{}</code></td>",
+            n % 53,
+            n % 57,
+            a.adjacent_byte,
+            a.timing_word,
+            (a.timing_word >> 1) & 63,
+            (a.timing_word >> 9) & 7,
+            a.digits()
+        )?;
+        for state in [true, false] {
+            out.push_str("<td>");
+            for (j, next) in c.atlas().enumerate().skip(i + 1) {
+                let Some(bit) = f.slot_match(next) else {
+                    continue;
+                };
+                if bit == state {
+                    let label = title(c.profile, j);
+                    write!(out, "<a href='#{label}'>{label}</a> ")?;
+                }
+            }
+            out.push_str("</td>");
+        }
+        out.push_str("</tr>");
+    }
+    out.push_str("</table></div></details>");
+    Ok(())
+}
+
 pub fn export(path: &Path, cs: &[Capture]) -> Result<()> {
     anyhow::ensure!(!cs.is_empty(), "missing source data");
     let mut out = String::from(
@@ -803,6 +843,7 @@ pub fn export(path: &Path, cs: &[Capture]) -> Result<()> {
             write!(out, "<a href='#{name}'>{name}</a>")?;
         }
         out.push_str("</nav>");
+        slot_audit(&mut out, c)?;
     }
     history(&mut out, cs)?;
     for c in cs.iter().rev() {

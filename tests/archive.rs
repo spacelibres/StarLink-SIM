@@ -3,6 +3,68 @@ use starlink_sim::{Profile, load};
 use std::{collections::BTreeSet, path::Path};
 
 #[test]
+fn slot_layout_and_boundaries() {
+    use starlink_sim::ofdm::AfterGround;
+    for len in [135, 163] {
+        let mut record = vec![0; len];
+        let p = len - 36;
+        record[p..p + 10].copy_from_slice(&[0xab, 32, 4, 0x21, 0x84, 0x30, 0, 0, 0, 0x10]);
+        let mut a = AfterGround::read(&record).unwrap();
+        assert_eq!(a.adjacent_byte, 0xab);
+        assert_eq!(a.digits(), "12480300000001");
+        assert_eq!(a.candidate(0), None);
+        for i in 4..16 {
+            assert_eq!(a.candidate(i), Some([5, 10, 15].contains(&i)));
+        }
+        assert_eq!(a.candidate(16), None);
+        for word in [
+            0,
+            0x0400 + 30,
+            0x0400 + 0x20 + 1,
+            0x0e00 + 106,
+            0x0e00 + 114,
+        ] {
+            a.timing_word = word;
+            assert_eq!(a.candidate(15), None);
+        }
+        a.timing_word = 0x0800 + 64;
+        assert_eq!(a.candidate(20), None);
+        assert_eq!(a.candidate(usize::MAX), None);
+        record[0] = 1;
+        assert!(AfterGround::read(&record).is_none());
+    }
+    assert!(AfterGround::read(&[0; 156]).is_none());
+    assert!(AfterGround::read(&[]).is_none());
+}
+
+#[test]
+#[ignore = "requires both pinned Ku captures"]
+fn slot_observations() {
+    for (profile, adjacent, expected) in [
+        (Profile::Legacy, 121, [73, 32]),
+        (Profile::Ut, 107, [0, 28]),
+    ] {
+        let c = load(Path::new("data"), profile, false).unwrap();
+        let first = c.atlas().next().unwrap().ground.unwrap();
+        let mut count = [0usize; 2];
+        for f in c.atlas() {
+            assert_eq!(f.ground, Some(first));
+            let t = &f.ofdm.clock;
+            let a = t.after_ground.as_ref().unwrap();
+            assert_eq!(a.adjacent_byte, adjacent);
+            assert_eq!(
+                a.timing_word,
+                2 * u16::from(t.countdown.unwrap()) + 512 * u16::from(t.groups.unwrap())
+            );
+            for bit in c.atlas().filter_map(|g| f.slot_match(g)) {
+                count[usize::from(bit)] += 1;
+            }
+        }
+        assert_eq!(count, expected);
+    }
+}
+
+#[test]
 #[ignore = "requires the two source IQ files and verified indices or models"]
 fn archived_observations() {
     // Fixtures are test-only projections of StarlinkBeacon E174 and E311.

@@ -58,6 +58,23 @@ pub struct Frame {
     pub control: records::Layout,
     pub grid: grid::Grid,
 }
+impl Frame {
+    /// Compare observations from the same capture, without filling any gaps.
+    pub fn slot_match(&self, next: &Frame) -> Option<bool> {
+        let t = &self.ofdm.clock;
+        let u = &next.ofdm.clock;
+        let delta = usize::try_from(u.counter.checked_sub(t.counter)?).ok()?;
+        let error = (next.time_ms - self.time_ms) * 0.75 - delta as f64;
+        if self.id != next.id
+            || t.anchor_gps_s != u.anchor_gps_s
+            || !error.is_finite()
+            || error.abs() > 0.05
+        {
+            return None;
+        }
+        t.after_ground.as_ref()?.candidate(delta)
+    }
+}
 pub struct Capture {
     pub profile: Profile,
     pub frames: Vec<Frame>,
@@ -266,14 +283,14 @@ fn load_source(
         format!("{:x}", digest.finalize()) == hash,
         "SHA-256 mismatch {name}"
     );
-    let cache = root.join(format!("{name}.v9.json"));
-    let side = root.join(format!("{name}.v9.bin"));
+    let cache = root.join(format!("{name}.v10.json"));
+    let side = root.join(format!("{name}.v10.bin"));
     let mut edge = None;
     let mut frames = vec![];
     let mut rejected = vec![];
     let expected = match profile {
-        Profile::Ut => "e72d13c9a53af54ec1116dbac90cabc19f4b58943be9355fd6522cd1d1ea7c35",
-        Profile::Legacy => "1b11168e7a7b6c53c42a53450558c38ffa369144f38b32cdbd4d52e66d7d3e8b",
+        Profile::Ut => "7af9781a4d309cd2e915ba3401f2bca92965f55ca409dce82ae40f1d1e51675d",
+        Profile::Legacy => "6130f1ae8f1eebb09e7e68ef07bb0b0abec6fdcddbb2ea502ebf83e9d05b421b",
     };
     let saved = if external.is_none() && !rebuild {
         fs::read(&cache).unwrap_or_default()

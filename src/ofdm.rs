@@ -78,6 +78,49 @@ pub struct Clock {
     pub record_bytes: Option<usize>,
     pub countdown: Option<u8>,
     pub groups: Option<u8>,
+    pub after_ground: Option<AfterGround>,
+}
+
+/// Candidate fields in the 69-byte common suffix of the observed 00 layouts.
+/// Do not infer beam, cell or user identifiers from any of these values.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct AfterGround {
+    pub adjacent_byte: u8,
+    pub timing_word: u16,
+    pub slot_nibbles: [u8; 14],
+}
+impl AfterGround {
+    pub fn read(record: &[u8]) -> Option<Self> {
+        if !matches!(record.len(), 135 | 163) || record[0] != 0 {
+            return None;
+        }
+        let tail = &record[record.len() - 36..];
+        Some(Self {
+            adjacent_byte: tail[0],
+            timing_word: u16::from_le_bytes([tail[1], tail[2]]),
+            slot_nibbles: std::array::from_fn(|i| (tail[3 + i / 2] >> (4 * (i % 2))) & 15),
+        })
+    }
+    pub fn digits(&self) -> String {
+        self.slot_nibbles
+            .iter()
+            .map(|&x| char::from(b"0123456789ABCDEF"[(x & 15) as usize]))
+            .collect()
+    }
+    /// E138/E139 test only whole future groups before the countdown boundary.
+    /// Skip reloads, inactive words, malformed groups and unsupported periods.
+    pub fn candidate(&self, delta: usize) -> Option<bool> {
+        let k = usize::from((self.timing_word >> 1) & 63);
+        if !(1..53).contains(&k)
+            || usize::from(self.timing_word) != 2 * k + 512 * k.div_ceil(8)
+            || !(4..56).contains(&delta)
+            || (delta | 3) >= k
+        {
+            return None;
+        }
+        let nibble = self.slot_nibbles[delta / 4];
+        (nibble <= 15 && nibble.count_ones() <= 1).then_some(nibble & (1 << (delta % 4)) != 0)
+    }
 }
 pub fn clock(msg: &[u8], len: Option<usize>) -> Result<Clock> {
     let get = |i, n| bits_u64(msg, i, n).context("short timing record");
@@ -109,6 +152,7 @@ pub fn clock(msg: &[u8], len: Option<usize>) -> Result<Clock> {
         record_bytes: len,
         countdown: timing.map(|i| get(i + 1, 6)).transpose()?.map(|x| x as u8),
         groups: timing.map(|i| get(i + 9, 3)).transpose()?.map(|x| x as u8),
+        after_ground: len.and_then(|n| AfterGround::read(&msg[..n])),
     })
 }
 #[derive(Debug, Serialize, Deserialize)]
