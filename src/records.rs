@@ -21,6 +21,10 @@ pub struct Record {
 }
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Layout {
+    #[serde(skip)]
+    pub(crate) comparisons: Vec<crate::m28::Probe>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub m28: Option<crate::m28::Evidence>,
     pub verified_prefix: usize,
     pub expected: usize,
     pub directory: Option<Directory>,
@@ -143,6 +147,8 @@ fn parse(data: &[u8], expected: usize, control: bool) -> Layout {
         zero_tail,
         complemented: false,
         negative_hits: 0,
+        m28: None,
+        comparisons: vec![],
         control_span: None,
         prefix_candidates,
         system_bytes_sha256: (!data.is_empty()).then(|| format!("{:x}", Sha256::digest(data))),
@@ -225,7 +231,13 @@ fn mask(k: usize, phase: isize) -> Vec<u8> {
         })
         .collect()
 }
-pub(crate) fn allocation(words: &[Vec<u8>], count: usize, k: usize, can_invert: bool) -> Layout {
+pub(crate) fn allocation(
+    mcs: usize,
+    words: &[Vec<u8>],
+    count: usize,
+    k: usize,
+    can_invert: bool,
+) -> Layout {
     assert!(k.is_multiple_of(8) && k > 0);
     let expected = count * (k / 8);
     let unpack = |mask: &[u8]| {
@@ -257,6 +269,15 @@ pub(crate) fn allocation(words: &[Vec<u8>], count: usize, k: usize, can_invert: 
                 layout = other
             }
         }
+    }
+    if mcs == 28 && layout.zero_tail.is_some() {
+        // An inversion trial above leaves the buffer in the alternative polarity.
+        if can_invert && !layout.complemented {
+            bytes.iter_mut().for_each(|v| *v = !*v)
+        }
+        let (audit, probes) = crate::m28::inspect(&layout.records, &bytes);
+        layout.m28 = Some(audit);
+        layout.comparisons = probes;
     }
     for m in [mask(k, -1), mask(k, 1), vec![0; k]] {
         let mut control = unpack(&m);
@@ -305,10 +326,10 @@ mod tests {
         }
         let second = mask(40, 0);
         let words = [first.clone(), second.clone()];
-        let l = allocation(&words, 2, 40, true);
+        let l = allocation(0, &words, 2, 40, true);
         assert_eq!(l.zero_tail, Some(5));
         assert_eq!(l.negative_hits, 0);
-        let l = allocation(&[first, vec![], second], 3, 40, true);
+        let l = allocation(0, &[first, vec![], second], 3, 40, true);
         assert_eq!(l.verified_prefix, 5);
         assert!(l.records.is_empty() && l.zero_tail.is_none());
         assert_eq!(mask(1024, 0), leosop::code5::pn15::frozen_pn_mask());

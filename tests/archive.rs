@@ -476,3 +476,78 @@ fn reference_doppler() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires both pinned IQ files"]
+fn m28_header_evidence() {
+    let mut blocks = vec![];
+    let mut links = vec![];
+    let mut labels = vec![];
+    for profile in [Profile::Legacy, Profile::Ut] {
+        let c = load(Path::new("data"), profile, false).unwrap();
+        for (i, f) in c.atlas().enumerate() {
+            let msg = f
+                .broadcast
+                .as_ref()
+                .unwrap()
+                .records
+                .iter()
+                .find(|r| r.tag == 1)
+                .unwrap();
+            if profile == Profile::Legacy {
+                assert!(msg.distinct_sid_candidates.is_none())
+            } else {
+                labels.push(msg.distinct_sid_candidates.unwrap())
+            }
+            for a in &f.ofdm.allocations {
+                if a.mcs != 28 {
+                    assert!(a.layout.m28.is_none());
+                    continue;
+                }
+                assert_eq!(profile, Profile::Legacy);
+                let e = a.layout.m28.as_ref().unwrap();
+                assert!(e.terminal_id.is_none() && e.terminal_count.is_none());
+                assert_eq!(e.blocks.len(), a.layout.records.len());
+                for b in &e.blocks {
+                    assert_eq!(b.distinct_patterns, 1);
+                    assert_eq!(
+                        b.matching_headers
+                            + usize::from(b.partial_start)
+                            + usize::from(b.partial_end),
+                        b.segments
+                    );
+                    assert_eq!(b.adjacent_steps + 1, b.matching_headers);
+                    blocks.push((i, b.offset, b.local_class.unwrap(), b.matching_headers));
+                }
+                for l in &e.links {
+                    assert!(l.outer_increment);
+                    assert_eq!(l.previous_counter + 4, f.ofdm.clock.counter);
+                    links.push((i, l.previous_offset, l.offset, l.split_lengths));
+                }
+            }
+        }
+    }
+    assert_eq!(labels, [28, 28, 28, 28, 22, 28, 25, 27, 18, 19]);
+    assert_eq!(
+        blocks,
+        [
+            (2, 0, 1, 2),
+            (2, 240, 2, 41),
+            (6, 0, 1, 4),
+            (6, 879, 3, 1),
+            (6, 1701, 2, 40),
+            (10, 0, 2, 34),
+            (14, 0, 1, 2),
+            (14, 679, 2, 39)
+        ]
+    );
+    assert_eq!(
+        links,
+        [
+            (6, 0, 0, None),
+            (6, 240, 1701, Some([496, 820])),
+            (10, 1701, 0, Some([773, 543])),
+            (14, 0, 679, Some([576, 740]))
+        ]
+    );
+}

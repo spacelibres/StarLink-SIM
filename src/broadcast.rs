@@ -20,6 +20,8 @@ pub struct Message {
     pub tag: u8,
     pub detail: Detail,
     pub unmapped: Vec<(usize, usize)>,
+    // Independent candidate test, not a terminal count or assignment.
+    pub distinct_sid_candidates: Option<usize>,
 }
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -252,6 +254,47 @@ fn entries(b: &[u8], fields: &mut Vec<(usize, usize)>) -> Option<Detail> {
     })
 }
 
+// Liu et al., arXiv:2611.38860, tables IV-V. No layout transfer to 56-bit units.
+fn sid_summary(b: &[u8], detail: &Detail) -> Option<usize> {
+    let Detail::Units {
+        width: 60,
+        units,
+        footer,
+        ..
+    } = detail
+    else {
+        return None;
+    };
+    if bits_u64(b, 149, 4)? != 7 || bits_u64(b, 153, 8)? as usize != units.len() {
+        return None;
+    }
+    let mut labels = std::collections::BTreeSet::new();
+    let mut last_end = 0;
+    let mut next_start = None;
+    for u in units {
+        if bits_u64(b, u.bit + 12, 2)? != 0
+            || bits_u64(b, u.bit + 51, 1)? != 1
+            || bits_u64(b, u.bit + 59, 1)? != 0
+        {
+            return None;
+        }
+        let start = u.shared & 127;
+        let width = u.shared >> 7;
+        if u.sequence == 0 {
+            if next_start.is_some_and(|v| v != start || last_end != 16) {
+                return None;
+            }
+            next_start = Some(start + width + 1 + u16::from(footer.get(u.group)? >> 7));
+            last_end = 0;
+        }
+        if u.fine_candidate != last_end || width == 0 {
+            return None;
+        }
+        last_end += bits_u64(b, u.bit + 34, 4)? as u8 + 1;
+        labels.insert(bits_u64(b, u.bit, 12)?);
+    }
+    (last_end == 16).then_some(labels.len())
+}
 pub(crate) fn decode(data: &[u8], span: &ControlSpan, frame: u64) -> Option<Broadcast> {
     let (lengths, padding_bytes) = directory(data)?;
     let mut start = u16le(data)?;
@@ -303,6 +346,7 @@ pub(crate) fn decode(data: &[u8], span: &ControlSpan, frame: u64) -> Option<Broa
         let unmapped = gaps(8 * len, &fields)?;
         unmapped_bits += unmapped.iter().map(|(a, b)| b - a).sum::<usize>();
         records.push(Message {
+            distinct_sid_candidates: sid_summary(b, &detail),
             start,
             stop,
             tag,

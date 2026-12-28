@@ -1,6 +1,7 @@
 pub mod broadcast;
 pub mod doppler;
 pub mod grid;
+pub mod m28;
 pub mod ofdm;
 pub mod records;
 use anyhow::{Context, Result, ensure};
@@ -255,14 +256,14 @@ pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
         format!("{:x}", digest.finalize()) == hash,
         "SHA-256 mismatch {name}"
     );
-    let cache = root.join(format!("{name}.v5.json"));
-    let side = root.join(format!("{name}.v5.bin"));
+    let cache = root.join(format!("{name}.v6.json"));
+    let side = root.join(format!("{name}.v6.bin"));
     let mut edge = None;
     let mut frames = vec![];
     let mut rejected = vec![];
     let expected = match profile {
-        Profile::Ut => "f77694c3d7d8cb81acdd29b280d6ba213757e6da14da5a0bf3bbb853e7252436",
-        Profile::Legacy => "e7fc533388d27bb644a49faa8c9505f09891cc744e9484d04b6e54c90ed0c883",
+        Profile::Ut => "e72d13c9a53af54ec1116dbac90cabc19f4b58943be9355fd6522cd1d1ea7c35",
+        Profile::Legacy => "e3d7b45b517d7cf4b4c5547bce50ff97442b5074ca556394a5d741ec93996a5a",
     };
     let saved = fs::read(&cache).unwrap_or_default();
     let mut fresh = true;
@@ -365,7 +366,14 @@ pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
             && frames.windows(2).all(|w| w[0].time_ms < w[1].time_ms),
         "invalid frame index"
     );
-    let edge = edge.context("edge frame missing")?;
+    let mut edge = edge.context("edge frame missing")?;
+    if fresh {
+        if profile == Profile::Legacy {
+            m28::finish(std::iter::once(&mut edge).chain(frames.iter_mut()))
+        } else {
+            m28::finish(frames.iter_mut().chain([&mut edge]))
+        }
+    }
     ensure!(
         frames.iter().all(|f| f.grid.observed == grid::SIZE)
             && match profile {

@@ -785,6 +785,7 @@ fn main() -> anyhow::Result<()> {
         }).collect::<Vec<_>>();
         let report = serde_json::json!({"version":env!("CARGO_PKG_VERSION"),
             "scope":"independent IQ sources only",
+            "m28_note":"C classes group matching segment-header fields only within each recording. No user or terminal association. Null terminal count means unknown. The separate SID test applies only to 60-bit broadcast descriptors.",
             "doppler_note":"Stationary Code 5 ground reference, h=0 m, first-order ECEF. CFO includes frequency errors. H3 centers within 1 mm are candidates only. Arc checks exclude incomplete bodies and remove a fitted constant and linear drift. No terminal fix.",
             "grid":{"body":"slots 2..301 inclusive, k=-512..511, 1004 data positions per slot",
             "geometry":"r=1004*(s-2)+q, first and last inclusive, stop exclusive",
@@ -792,7 +793,7 @@ fn main() -> anyhow::Result<()> {
             "edge":"separate from replay counts, Legacy leading PSS incomplete, UT last body truncated",
             "signal_ends":"Legacy onset by Eq. 17, nu=[0.01,0.02,0.04], fixed point (1+i)/sqrt(2)",
             "periodic":"UT E067 signed period 60, independent phase test before refinement",
-            "iq":"v5.bin interleaved little-endian f32 I/Q, states in order followed by edge, observed pairs each"},
+            "iq":"v6.bin interleaved little-endian f32 I/Q, states in order followed by edge, observed pairs each"},
             "virtual_lanes":if captures.len()==2 {(0..8).map(|i|{
                 let(c,ms)=replay::cursor(&captures,i,0.);
                 serde_json::json!({"lane":i+1,"source":c.profile.spec().0,"offset_ms":ms,"period_ms":c.duration_ms})

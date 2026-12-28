@@ -797,6 +797,19 @@ fn show_broadcast(
                 groups,
                 footer,
             } => {
+                if let Some(count) = r.distinct_sid_candidates {
+                    info.push((
+                        GOLD,
+                        format!(
+                            "SID × {count}   /   {}",
+                            d.l(
+                                "候选标签，终端未确认",
+                                "Candidate labels only",
+                                "Etiquetas sin atribución"
+                            )
+                        ),
+                    ))
+                }
                 unit_caption = format!(
                     "{} × {} bit     {} {}     ΔF {delta:+}",
                     units.len(),
@@ -995,6 +1008,156 @@ fn pager(d: &Canvas, page: usize, pages: usize) {
     }
     d.mid(1488., 978., 21., FG, format!("{} / {pages}", page + 1));
 }
+fn m28_page(d: &Canvas, f: &Frame, ev: &starlink_sim::m28::Evidence, pages: usize) {
+    let x = 1356.;
+    d.block(1336., 144., 568., 873., PANEL);
+    d.block(x, 162., 7., 30., MINT);
+    d.txt(
+        x + 20.,
+        177.,
+        25.,
+        FG,
+        d.l(
+            "M28   /   终端归属核查",
+            "M28   /   Terminal evidence",
+            "M28   /   Evidencia de terminal",
+        ),
+    );
+    d.num(
+        x,
+        229.,
+        20.,
+        DIM,
+        format!("F {}     GPS {}", f.ofdm.clock.counter, f.gps),
+    );
+    d.txt(
+        x,
+        282.,
+        25.,
+        GOLD,
+        d.l(
+            "终端编号和数量均未知",
+            "Terminal ID and count unknown",
+            "ID y número de terminales sin verificar",
+        ),
+    );
+    d.txt(
+        x,
+        328.,
+        19.,
+        DIM,
+        d.l(
+            "C 编号仅表示本文件中相同的子段头字段。",
+            "C groups equal header fields in this file.",
+            "C agrupa campos iguales en esta captura.",
+        ),
+    );
+    d.line(x, 360., 1884., 360., 1., GRID);
+    d.txt(
+        x,
+        395.,
+        21.,
+        MINT,
+        d.l(
+            "B8 记录与完整子段",
+            "B8 records and whole segments",
+            "Registros B8 y segmentos completos",
+        ),
+    );
+    d.block(x, 427., 528., 42., PLOT);
+    for (i, h) in [
+        d.l("偏移 B", "Byte", "Byte"),
+        d.l("类别", "Class", "Clase"),
+        d.l("头匹配", "Headers", "Cabeceras"),
+        d.l("序号 +1", "Steps", "Pasos"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        d.txt(x + 10. + i as f32 * 131., 448., 18., DIM, h)
+    }
+    for (i, b) in ev.blocks.iter().enumerate() {
+        let y = 499. + i as f32 * 42.;
+        let n = b
+            .segments
+            .saturating_sub(usize::from(b.partial_start) + usize::from(b.partial_end));
+        let cls = b.local_class.map_or("—".into(), |v| format!("C{v}"));
+        for (j, v) in [
+            b.offset.to_string(),
+            cls,
+            format!("{} / {n}", b.matching_headers),
+            b.adjacent_steps.to_string(),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            d.num(x + 10. + j as f32 * 131., y, 20., FG, v)
+        }
+    }
+    d.line(x, 635., 1884., 635., 1., GRID);
+    d.txt(
+        x,
+        673.,
+        21.,
+        MINT,
+        d.l(
+            "跨帧接续   /   来自前 4 帧",
+            "Links from four frames earlier",
+            "Enlaces desde cuatro tramas atrás",
+        ),
+    );
+    if ev.links.is_empty() {
+        d.txt(
+            x,
+            726.,
+            20.,
+            DIM,
+            d.l("未确认接续", "No verified link", "Sin enlace verificado"),
+        )
+    }
+    for (i, l) in ev.links.iter().enumerate() {
+        let why = if let Some([a, b]) = l.split_lengths {
+            format!("{a} + {b} = {} B", a + b)
+        } else {
+            d.l("完整子段", "Whole segments", "Segmentos enteros")
+                .into()
+        };
+        d.num(
+            x,
+            724. + i as f32 * 47.,
+            20.,
+            FG,
+            format!(
+                "F {} → {}    {why}",
+                l.previous_counter, f.ofdm.clock.counter
+            ),
+        );
+    }
+    d.line(x, 818., 1884., 818., 1., GRID);
+    d.txt(
+        x,
+        859.,
+        19.,
+        DIM,
+        d.l(
+            "同帧广播为 56 位布局，未验证 SID 对应关系。",
+            "56-bit broadcast. No validated SID mapping.",
+            "Difusión de 56 bits. Sin vínculo SID validado.",
+        ),
+    );
+    d.txt(
+        x,
+        908.,
+        19.,
+        GOLD,
+        d.l(
+            "字段重复或序号连续不能确定用户身份。",
+            "Sequence continuity cannot identify a user.",
+            "Una secuencia no identifica al usuario.",
+        ),
+    );
+    pager(d, 0, pages);
+}
 fn show_records(
     d: &Canvas,
     f: &Frame,
@@ -1153,9 +1316,15 @@ fn show_records(
     d.txt(x + 10., 467., 19., DIM, d.l("层级", "Level", "Nivel"));
     d.num(x + 176., 467., 19., DIM, "[start, stop)");
     d.num(x + 448., 467., 19., DIM, "bytes");
-    let pages = rows.len().div_ceil(10).max(1);
+    let intro = usize::from(l.m28.is_some());
+    let pages = rows.len().div_ceil(10).max(1) + intro;
     *page = ((*page).min(pages - 1) as i32 + step).rem_euclid(pages as i32) as usize;
-    for (i, (c, name, a, b)) in rows.iter().skip(10 * *page).take(10).enumerate() {
+    if *page == 0
+        && let Some(m) = &l.m28
+    {
+        return m28_page(d, f, m, pages);
+    }
+    for (i, (c, name, a, b)) in rows.iter().skip(10 * (*page - intro)).take(10).enumerate() {
         let y = 510. + i as f32 * 36.;
         d.num(x + 8., y, 20., *c, name);
         d.num(x + 146., y, 20., *c, format!("[{a:6}, {b:6})"));

@@ -114,6 +114,12 @@ fn broadcast_table(
             )?,
             Detail::Unknown => s.push_str("仅确认目录边界。"),
         }
+        if let Some(n) = r.distinct_sid_candidates {
+            write!(
+                s,
+                "<p>独立对照中有 {n} 种 12 位候选标签。未证实与任何终端或 M28 的对应关系。</p>"
+            )?
+        }
         write!(
             s,
             "<details><summary>未归类位段 · {} bit</summary>",
@@ -454,6 +460,43 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
             && let Some(b) = &f.broadcast
         {
             broadcast_table(s, f, b)?;
+        }
+        if let Some(a) = &l.m28 {
+            s.push_str("<h3>M28 终端归属核查</h3><p><strong>终端编号与终端数量未知。</strong> C 序号按本文件首次观测排序，只比较 M28 子段头的一组字段。相同模式可以跨帧重复，无法确定对应多少用户。首尾分片单列，不计入完整子段。</p><div class='wrap'><table><tr><th>偏移 B</th><th>本地类别</th><th>完整子段</th><th>头匹配</th><th>序号加一</th><th>首片 / 尾片</th></tr>");
+            for item in &a.blocks {
+                let whole = item.segments.saturating_sub(
+                    usize::from(item.partial_start) + usize::from(item.partial_end),
+                );
+                write!(
+                    s,
+                    "<tr><td>{}</td><td>{}</td><td>{whole}</td><td>{}</td><td>{}</td><td>{} / {}</td></tr>",
+                    item.offset,
+                    item.local_class.map_or("—".into(), |c| format!("C{c}")),
+                    item.matching_headers,
+                    item.adjacent_steps,
+                    usize::from(item.partial_start),
+                    usize::from(item.partial_end)
+                )?;
+            }
+            s.push_str("</table></div>");
+            for v in &a.links {
+                let link = v.split_lengths.map_or("完整子段衔接".into(), |[a, b]| {
+                    format!("分片 {a} + {b} = {} B", a + b)
+                });
+                write!(
+                    s,
+                    "<p>帧号 {} → {}　记录偏移 {} → {}　{link}　外层计数{}</p>",
+                    v.previous_counter,
+                    p.clock.counter,
+                    v.previous_offset,
+                    v.offset,
+                    if v.outer_increment {
+                        "加一"
+                    } else {
+                        "未加一"
+                    }
+                )?;
+            }
         }
         if !l.prefix_candidates.is_empty() {
             s.push_str("<strong>以下为前缀候选，缺少尾部观测，未计入闭合记录。</strong>")

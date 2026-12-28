@@ -153,4 +153,16 @@ theorem doppler_linear_nuisance (model t a b offset drift : ℝ) :
     model + offset + drift * t =
     (model + a + b*t) + (offset-a) + (drift-b)*t := by ring
 
+-- No injectivity assumption is available for the class-to-device map.
+-- Even observing all three classes cannot distinguish these two models.
+theorem class_assignment_ambiguous :
+    ∃ f g : Fin 3 → Fin 3, f ≠ g ∧ Function.Injective f ∧ ¬ Function.Injective g := by
+  refine ⟨id, fun _ => 0, ?_, fun _ _ h => h, ?_⟩
+  · intro h
+    have h1 : (1 : Fin 3) = 0 := congrFun h 1
+    exact (by decide : (1 : Fin 3) ≠ 0) h1
+  · intro h
+    have h1 : (1 : Fin 3) = 0 := @h 1 0 rfl
+    exact (by decide : (1 : Fin 3) ≠ 0) h1
+
 end Downlink

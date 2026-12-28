@@ -476,6 +476,7 @@ pub fn decode(
 
         allocations.push(Allocation {
             layout: crate::records::allocation(
+                mcs,
                 &decisions,
                 count,
                 f.k,
