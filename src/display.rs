@@ -1,6 +1,16 @@
-use crate::{paint::*, scene};
+use crate::{
+    paint::*,
+    replay::{self, Replay},
+    scene,
+};
 use starlink_sim::{Capture, Frame, N, Profile};
-pub fn spectrum(d: &Canvas, capture: Option<&Capture>, time: f64, hold: bool) {
+pub fn spectrum(
+    d: &Canvas,
+    capture: Option<&Capture>,
+    time: f64,
+    hold: bool,
+    replay: Option<(&Replay, &[Capture])>,
+) {
     let real = capture.is_some();
     let (x, y, w, h) = (82., 145., 1194., 154.);
     d.block(16., 76., 1308., 273., PANEL);
@@ -9,13 +19,26 @@ pub fn spectrum(d: &Canvas, capture: Option<&Capture>, time: f64, hold: bool) {
         108.,
         26.,
         FG,
-        if real {
+        if replay.is_some() {
+            d.l("虚拟中频", "Virtual IF", "FI virtual")
+        } else if real {
             d.l("基带频谱", "Baseband", "Banda base")
         } else {
             d.l("中频频谱", "IF spectrum", "Espectro FI")
         },
     );
-    let (s, peak, center, span) = if let Some(c) = capture {
+    let (s, peak, center, span) = if let Some((r, cs)) = replay {
+        d.num(
+            201.,
+            109.,
+            21.,
+            DIM,
+            "dBr   /   8 × 250 MHz   /   976.5625 kHz",
+        );
+        d.num(753., 109., 22., FG, format!("{time:.3} ms"));
+        let (s, p) = r.spectrum(cs, time);
+        (s, p, 1228.8, 2000.)
+    } else if let Some(c) = capture {
         let i = c.index(time);
         let rate = c.profile.spec().3;
         let unit = if c.profile == Profile::Ut {
@@ -88,7 +111,13 @@ pub fn spectrum(d: &Canvas, capture: Option<&Capture>, time: f64, hold: bool) {
     for k in 0..=6 {
         let v = y + k as f32 * h / 6.;
         d.line(x, v, x + w, v, 1.25, GRID);
-        d.num(27., v, 20., DIM, format!("{:>4}", -20 * k));
+        d.num(
+            27.,
+            v,
+            20.,
+            DIM,
+            format!("{:>4}", if replay.is_some() { -10 * k } else { -20 * k }),
+        );
     }
     for (bins, color, width) in [(&peak, GOLD, 1.65), (&s, MINT, 1.95)] {
         if !hold && color == GOLD {
@@ -100,7 +129,7 @@ pub fn spectrum(d: &Canvas, capture: Option<&Capture>, time: f64, hold: bool) {
             .map(|(i, v)| {
                 d.pt(
                     x + w * (i as f32 / bins.len() as f32),
-                    y + h * (-v / 120.).clamp(0., 1.),
+                    y + h * (-v / if replay.is_some() { 60. } else { 120. }).clamp(0., 1.),
                 )
             })
             .collect();
@@ -118,7 +147,32 @@ pub struct Row<'a> {
     pub current: bool,
     pub idx: usize,
 }
-pub fn rows<'a>(captures: &'a [Capture], raw: Option<&'a Capture>, time: f64) -> Vec<Row<'a>> {
+pub fn rows<'a>(
+    captures: &'a [Capture],
+    raw: Option<&'a Capture>,
+    time: f64,
+    replay: Option<&Replay>,
+) -> Vec<Row<'a>> {
+    if let Some(r) = replay {
+        return (0..8)
+            .map(|i| {
+                let (c, t) = replay::cursor(captures, i, time);
+                let f = c.at(t).checked_sub(1).map(|j| &c.frames[j]);
+                let history = r.0[i % 2].history(c, c.index(t));
+                Row {
+                    label: format!("CH {:02}", i + 1),
+                    sub: format!("{} M", c.profile.spec().3),
+                    color: CH[i],
+                    f,
+                    power: *history.last().unwrap(),
+                    history,
+                    age: f.map_or_else(String::new, |v| format!("{:.2} ms", t - v.time_ms)),
+                    current: f.is_some_and(|v| t - v.time_ms < 1000. / 750.),
+                    idx: i,
+                }
+            })
+            .collect();
+    }
     if let Some(c) = raw {
         let n = c.at(time);
         let start = n.saturating_sub(8);
@@ -174,7 +228,15 @@ pub fn rows<'a>(captures: &'a [Capture], raw: Option<&'a Capture>, time: f64) ->
         })
         .collect()
 }
-pub fn table(d: &Canvas, raw: Option<&Capture>, rows: &[Row], sel: usize, hover: Option<usize>) {
+pub fn table(
+    d: &Canvas,
+    raw: Option<&Capture>,
+    rows: &[Row],
+    sel: usize,
+    hover: Option<usize>,
+    eight: bool,
+    allocation: Option<usize>,
+) {
     let real = raw.is_some();
     let y = 378.;
     d.txt(
@@ -182,7 +244,9 @@ pub fn table(d: &Canvas, raw: Option<&Capture>, rows: &[Row], sel: usize, hover:
         y,
         21.,
         FG,
-        if real {
+        if eight {
+            "MS/s"
+        } else if real {
             d.l("帧 / ms", "F / ms", "F / ms")
         } else {
             d.l("通道", "Ch.", "Canal")
@@ -200,7 +264,13 @@ pub fn table(d: &Canvas, raw: Option<&Capture>, rows: &[Row], sel: usize, hover:
         y,
         20.,
         DIM,
-        if real {
+        if eight {
+            d.l(
+                "约 1 ms   /   各源峰值归一化",
+                "~1 ms   /   source peak ref.",
+                "~1 ms   /   ref. pico por fuente",
+            )
+        } else if real {
             d.l("帧起点前约 1 ms", "~1 ms to PSS", "~1 ms hasta PSS")
         } else {
             d.l(
@@ -215,13 +285,25 @@ pub fn table(d: &Canvas, raw: Option<&Capture>, rows: &[Row], sel: usize, hover:
         y,
         20.,
         DIM,
-        if raw.is_some_and(|c| c.profile == Profile::Legacy) {
+        if eight {
+            "dBr"
+        } else if raw.is_some_and(|c| c.profile == Profile::Legacy) {
             "dB re 1"
         } else {
             "dBFS"
         },
     );
-    d.mid(911., y, 21., FG, d.l("星座", "I / Q", "I / Q"));
+    d.mid(
+        911.,
+        y,
+        21.,
+        FG,
+        if allocation.is_some() {
+            "I/Q · MCS"
+        } else {
+            d.l("星座", "I / Q", "I / Q")
+        },
+    );
     d.txt(997., y, 21., FG, d.l("星号候选", "Sat. ID", "Satélite"));
     d.txt(1170., y, 21., FG, d.l("最近接收", "Last RX", "Última RX"));
     for j in 0..8 {
@@ -265,30 +347,52 @@ pub fn table(d: &Canvas, raw: Option<&Capture>, rows: &[Row], sel: usize, hover:
             .map(|(k, v)| {
                 d.pt(
                     748. - 606. * (r.history.len() - 1 - k) as f32
-                        / raw.map_or(600., |c| {
-                            (c.profile.spec().3 as f32 * 1000. / N as f32).round() - 1.
-                        }),
-                    y + 5. + 63. * ((-v - 5.) / 96.).clamp(0., 1.),
+                        / if eight {
+                            (if r.idx % 2 == 0 { 250. } else { 480. } * 1000f32 / N as f32).round()
+                                - 1.
+                        } else {
+                            raw.map_or(600., |c| {
+                                (c.profile.spec().3 as f32 * 1000. / N as f32).round() - 1.
+                            })
+                        },
+                    y + 5.
+                        + 63.
+                            * (if eight {
+                                (2. - v) / 24.
+                            } else {
+                                (-v - 5.) / 96.
+                            })
+                            .clamp(0., 1.),
                 )
             })
             .collect();
-        d.trace(pts, if real { 1.55 } else { 3. }, r.color);
+        d.trace(pts, if real || eight { 1.55 } else { 3. }, r.color);
         d.mid(
             796.,
             y + 36.,
             23.,
             FG,
-            if real {
+            if real || eight {
                 format!("{:.1}", r.power)
             } else {
                 format!("{:.0}", r.power)
             },
         );
         let tint = if r.current { r.color } else { DIM };
-        d.scatter(846., y + 5., false, r.f, tint);
+        let a = r.f.and_then(|f| {
+            allocation.map(|index| &f.ofdm.allocations[index.min(f.ofdm.allocations.len() - 1)])
+        });
+        d.scatter(
+            846.,
+            y + 5.,
+            false,
+            a.map(|a| a.points.as_slice())
+                .or_else(|| r.f.map(|f| f.points.as_slice())),
+            tint,
+        );
         if let Some(f) = r.f {
             d.num(998., y + 21., 25., FG, f.id);
-            let status = if real {
+            let status = if real || eight {
                 if r.current {
                     d.l("当前", "Now", "Act.")
                 } else {
@@ -302,7 +406,11 @@ pub fn table(d: &Canvas, raw: Option<&Capture>, rows: &[Row], sel: usize, hover:
             if r.current {
                 d.block(1096., y + 17., 8., 8., r.color)
             }
-            d.txt(1111., y + 21., 20., tint, status);
+            if let Some(a) = a {
+                d.num(1111., y + 21., 20., tint, format!("M{}", a.mcs))
+            } else {
+                d.txt(1111., y + 21., 20., tint, status);
+            }
             d.num(1190., y + 21., 20., tint, &r.age);
             d.num(998., y + 52., 23., tint, &f.gps);
         } else {
@@ -312,7 +420,14 @@ pub fn table(d: &Canvas, raw: Option<&Capture>, rows: &[Row], sel: usize, hover:
         }
     }
 }
-pub fn detail(d: &Canvas, r: Option<&Row>, raw: bool, pinned: bool, t: f64) {
+pub fn detail(
+    d: &Canvas,
+    r: Option<&Row>,
+    raw: bool,
+    pinned: Option<bool>,
+    t: f64,
+    allocation: Option<usize>,
+) {
     d.block(1344., 76., 560., 933., PANEL);
     let x = 1362.;
     let col = r.map_or(MINT, |r| r.color);
@@ -322,34 +437,57 @@ pub fn detail(d: &Canvas, r: Option<&Row>, raw: bool, pinned: bool, t: f64) {
     } else {
         DIM
     };
-    d.txt(x, 111., 29., FG, d.l("广播详情", "Broadcast", "Difusión"));
+    d.txt(
+        x,
+        111.,
+        29.,
+        FG,
+        if allocation.is_some() {
+            "OFDM"
+        } else {
+            d.l("广播详情", "Broadcast", "Difusión")
+        },
+    );
     d.num(1538., 111., 27., col, r.map_or("--", |r| r.label.as_str()));
     d.txt(
         1652.,
         111.,
         21.,
         DIM,
-        if raw {
+        if pinned.is_none() {
             "IQ"
-        } else if pinned {
+        } else if pinned == Some(true) {
             d.l("锁定", "Pin", "Fijo")
         } else {
             d.l("轮显", "Auto", "Auto")
         },
     );
-    d.txt(
-        1760.,
+    d.block(1748., 91., 138., 40., rgb(0x294464));
+    d.mid(
+        1817.,
         111.,
-        22.,
-        value,
-        if raw {
-            d.l("录波帧", "IQ frame", "Trama IQ")
-        } else if r.is_some_and(|r| r.current) {
-            d.l("实时记录", "Live", "Actual")
+        20.,
+        MINT,
+        if allocation.is_some() {
+            d.l("广播  [O]", "State [O]", "Datos [O]")
         } else {
-            d.l("历史记录", "History", "Historial")
+            "OFDM [O]"
         },
     );
+    if let Some(i) = allocation {
+        if let Some(frame) = f {
+            physical(d, frame, i, value)
+        } else {
+            d.mid(
+                1624.,
+                520.,
+                26.,
+                DIM,
+                d.l("尚无完整帧", "No complete frame", "Sin trama completa"),
+            )
+        }
+        return;
+    }
     for y in [146., 487., 658., 905.] {
         d.line(x, y, 1886., y, 1.35, GRID);
     }
@@ -365,7 +503,7 @@ pub fn detail(d: &Canvas, r: Option<&Row>, raw: bool, pinned: bool, t: f64) {
             "Ecualizada   /   256 pts",
         ),
     );
-    d.scatter(x, 202., true, f, value);
+    d.scatter(x, 202., true, f.map(|f| f.points.as_slice()), value);
     d.txt(x, 413., 21., DIM, d.l("星号候选", "Sat. ID", "Satélite"));
     d.txt(
         1535.,
@@ -528,5 +666,118 @@ pub fn detail(d: &Canvas, r: Option<&Row>, raw: bool, pinned: bool, t: f64) {
         22.,
         FG,
         f.map_or("--".into(), |s| s.cw.to_string()),
+    );
+}
+
+fn physical(d: &Canvas, f: &Frame, index: usize, col: Ink) {
+    let phy = &f.ofdm;
+    let index = index.min(phy.allocations.len() - 1);
+    let a = &phy.allocations[index];
+    let clk = &phy.clock;
+    let x = 1362.;
+    for y in [146., 485., 842.] {
+        d.line(x, y, 1886., y, 1.35, GRID)
+    }
+    d.num(
+        x,
+        173.,
+        23.,
+        FG,
+        format!("MCS {}  /  {}", a.mcs, a.modulation),
+    );
+    d.num(
+        1650.,
+        173.,
+        20.,
+        DIM,
+        format!("256 IQ   RMS {:.3}", a.nearest_rms),
+    );
+    d.scatter(x, 202., true, Some(&a.points), col);
+    d.num(x, 408., 22., MINT, "H1 + H2   CRC8 OK");
+    d.num(
+        1625.,
+        408.,
+        21.,
+        FG,
+        format!("RE {}..{}", phy.h2_start, phy.h2_end),
+    );
+    d.num(x, 451., 22., FG, format!("GPS  {}", f.gps));
+    d.num(1734., 451., 21., col, format!("F {:05}", clk.counter));
+    for (x, label) in [
+        (1395., "MCS"),
+        (1500., "Mod."),
+        (1650., "RE [a,b)"),
+        (1827., "FEC OK"),
+    ] {
+        d.mid(x, 515., 20., DIM, label)
+    }
+    for (j, a) in phy.allocations.iter().enumerate() {
+        let y = 557. + j as f32 * 46.;
+        if j == index {
+            d.block(x, y - 21., 524., 42., rgb(0x334f73));
+            d.block(x, y - 21., 4., 42., col)
+        }
+        d.mid(1395., y, 22., FG, a.mcs.to_string());
+        d.mid(1500., y, 19., FG, &a.modulation);
+        d.mid(1650., y, 19., FG, format!("{}..{}", a.start, a.stop));
+        d.mid(
+            1827.,
+            y,
+            21.,
+            if a.passed() == a.words { MINT } else { GOLD },
+            format!("{}/{}", a.passed(), a.words),
+        );
+    }
+    d.txt(
+        x,
+        830.,
+        18.,
+        DIM,
+        d.l(
+            "点击分配行切换星座   /   上下键",
+            "Select a row or use up / down",
+            "Elija una fila o use arriba / abajo",
+        ),
+    );
+    d.num(
+        x,
+        872.,
+        21.,
+        FG,
+        format!(
+            "K/N   {}/{}    RE/CW  {}",
+            a.systematic_bits, a.coded_bits, a.resources_per_word
+        ),
+    );
+    d.num(
+        x,
+        911.,
+        20.,
+        FG,
+        format!(
+            "T0  {} s    Δ  {}/27 ns",
+            clk.anchor_gps_s, clk.residual_27ths_ns
+        ),
+    );
+    d.num(
+        x,
+        947.,
+        20.,
+        FG,
+        format!(
+            "540 MHz  {}    RE?  {}",
+            clk.correction_ticks_540mhz, phy.unassigned
+        ),
+    );
+    d.txt(
+        x,
+        983.,
+        19.,
+        GOLD,
+        d.l(
+            "FEC 仅校验码字，未验证业务内容",
+            "FEC checks codewords only",
+            "FEC solo verifica palabras de código",
+        ),
     );
 }

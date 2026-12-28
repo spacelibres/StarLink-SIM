@@ -1,5 +1,5 @@
 use eframe::egui::*;
-use starlink_sim::Frame;
+
 pub type Ink = Color32;
 pub const fn rgb(n: u32) -> Ink {
     Ink::from_rgb((n >> 16) as u8, (n >> 8) as u8, n as u8)
@@ -158,11 +158,11 @@ impl Canvas {
             Stroke::new((w * self.scale).max(1.), c),
         ));
     }
-    pub fn scatter(&self, x: f32, y: f32, big: bool, frame: Option<&Frame>, color: Ink) {
+    pub fn scatter(&self, x: f32, y: f32, big: bool, points: Option<&[[f32; 2]]>, color: Ink) {
         let (w, h, dx) = if big {
-            (526., 176., 78.)
+            (526., 176., 57.)
         } else {
-            (132., 62., 31.)
+            (132., 62., 20.)
         };
         let (cx, cy) = (x + w / 2., y + h / 2.);
         self.block(x, y, w, h, PLOT);
@@ -184,9 +184,9 @@ impl Canvas {
         }
         self.line(cx, y, cx, y + h, 1.4, GRID);
         self.line(x, cy, x + w, cy, 1.4, rgb(0x86a5bc));
-        if let Some(f) = frame {
+        if let Some(f) = points {
             let p = self.p.with_clip_rect(self.area(x, y, w, h));
-            for [a, b] in &f.points {
+            for [a, b] in f {
                 p.circle_filled(
                     self.pt(cx + a * dx, cy - b * dx),
                     if big {

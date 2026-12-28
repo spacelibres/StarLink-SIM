@@ -1,15 +1,17 @@
-# spacelibre · Starlink Sim 0.1.3
+# spacelibre · Starlink Sim 0.1.4
 
 Rust 桌面回放工具。Windows 本地包中双击 `starlink-sim.exe`。保留同目录的 `data`。不连接 SDR，不需要联网，不发送数据。
 
-**先看八路仿真，再按 M 切换到 250 或 480 MS/s 录波。** 仿真重现所给 31.87 秒视频里的画面与轮显。两份录波来自不同年代、不同接收机，不能解释为同时接收。只在 IQ 模式使用带单位的实测数值做定量分析。
+**两份录波齐全时默认打开八路复用。** 奇数通道读取 250 MS/s，偶数通道读取 480 MS/s，各自相隔四分之一段录波。功率、频谱、星座和时间来自样点。两台接收机不共时，不能用这八个窗口统计同时在视卫星。底部 H2 数量按原始录波去重。详见 [OFDM 核验与限制](docs/OFDM.md)。
 
 | 操作 | 功能 |
 | --- | --- |
-| M 或点击顶部模式名 | 在八路仿真与本机已提供的 IQ 文件之间循环 |
+| M 或点击顶部模式名 | 循环选择八路复用、视频仿真、250、480 MS/s。视频仿真保留原视频的合成功率和计数 |
+| O 或右上详情切换 | 切换广播状态和 OFDM 分配表。RE? 为未解释的尾部资源数 |
+| 点击分配行或按 ↑ / ↓ | 切换星座。点击时暂停并在八路复用中锁定通道。各行按分配序号显示，超出时取最后一项，M 后数字是实际 MCS |
 | 空格或右上角 | 暂停、继续 |
 | 拖动底部进度条 | 定位并暂停，Home 回到起点 |
-| ← / → | 仿真前后移动 0.25 秒，IQ 模式跳转到相邻已解码帧并暂停 |
+| ← / → | 视频仿真步进 0.25 秒，八路复用步进 0.25 毫秒，单源 IQ 模式跳转到相邻已解码帧并暂停 |
 | 点击通道或数字 1–8 | 锁定通道，R、轮显按钮或再次点击同一行解除 |
 | 点击 IQ 帧行 | 定位到该帧 PSS，列表显示截至该时刻的最近八帧 |
 | P 或点击峰值保持 | 开关峰值曲线 |
@@ -17,9 +19,9 @@ Rust 桌面回放工具。Windows 本地包中双击 `starlink-sim.exe`。保留
 | L 或顶部语言 | 简体中文、English、Español |
 | F11 / Esc | 切换或退出全屏 |
 
-**English** — Press M to cycle between simulated channels and separate IQ recordings. Space pauses, arrows step, L changes language. Drag the bottom timeline to seek. The simulation reuses measured states with synthetic power and timing.
+**English** — Eight views repeat two unsynchronized sources. M cycles through replay, video simulation and individual IQ files. O switches state and OFDM. Click a resource row to pause and inspect it. Space resumes, L changes language. Only video simulation has synthetic power and counters.
 
-**Español** — M alterna entre la simulación y las grabaciones IQ independientes. Espacio pausa, las flechas avanzan por tramas y L cambia el idioma. Arrastre la barra inferior para buscar. La potencia y la temporización de los ocho canales son simuladas.
+**Español** — Ocho vistas reutilizan dos fuentes sin sincronía. M alterna entre vistas, simulación de vídeo e IQ individual. O cambia entre estado y OFDM. Seleccione una fila para pausar e inspeccionar la asignación. Espacio reanuda y L cambia el idioma. Solo la simulación usa potencia y contadores sintéticos.
 
 ## 构建与复现
 
@@ -32,13 +34,15 @@ cargo run --locked --release -- --data data --source 250 --time 28.6 --paused --
 cargo run --locked --release -- --data data --rebuild --report iq-report.json
 ```
 
-`--time` 的单位在仿真中为秒，IQ 中为毫秒。指定报告路径须为新文件。仅 `--report` 可以使用经过散列核验的索引，`--rebuild` 从原始样点重新解码并写索引，可能需要约一分钟。报告的 GPS 时间保存为十进制字符串。可用 `--shot view.png --time 15.4 --width 1280` 输出静帧，宽度按系统逻辑像素指定。
+`--time` 的单位仅在视频仿真（用 --video 启动）中为秒，其余均为毫秒。--ofdm --allocation 2 选择 OFDM 的第 2 行。指定报告路径须为新文件。仅 `--report` 可以使用经过散列核验的索引，`--rebuild` 从原始样点重新解码并写索引，可能需要约一分钟。报告的 GPS 时间保存为十进制字符串。可用 `--shot view.png --time 15.4 --width 1280` 输出静帧，宽度按系统逻辑像素指定。
 
 ## 数据
 
-本机包附两份原始输入的本地副本和派生索引，未推送或公开再分发。Git 只保存程序与校验参数。新克隆可在仓库根目录创建 data 目录并取得 [250 MS/s 发行资产](https://github.com/misaka666/Starlink-Downlink-Analysis/releases/tag/v2.0.0)。
+本机包附两份原始输入的本地副本和派生索引，未推送或公开再分发。Git 保存程序、校验参数和仅供测试的归档摘录。首次解码或重建还需以下两个固定版本的模型文件。新克隆可在仓库根目录创建 data 目录并取得 [250 MS/s 发行资产](https://github.com/misaka666/Starlink-Downlink-Analysis/releases/tag/v2.0.0)。
 
 ```sh
+curl -fL --create-dirs -o data/ar4ja_observed_mcs.json https://raw.githubusercontent.com/yyisahandsomeboy/starlink_phy/e03a975ef91f2ee4e3149da27a5daede5d6b304f/matlab/protocol_receiver/models/ar4ja_observed_mcs.json
+curl -fL --create-dirs -o data/ar4ja_effective_rows.json https://raw.githubusercontent.com/yyisahandsomeboy/starlink_phy/e03a975ef91f2ee4e3149da27a5daede5d6b304f/matlab/protocol_receiver/models/ar4ja_effective_rows.json
 curl -fL --create-dirs -o data/Starlink_Downlink_IQ_250MSps.bin https://github.com/misaka666/Starlink-Downlink-Analysis/releases/download/v2.0.0/Starlink_Downlink_IQ_250MSps.bin
 ```
 

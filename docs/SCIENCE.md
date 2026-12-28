@@ -1,5 +1,7 @@
 # 录波、仿真与验证范围
 
+八路复用和 OFDM 的实测结果见 [OFDM 核验](OFDM.md)。下述视频场景使用 --video 单独打开。
+
 ## 参考画面
 
 输入是 1920×1080、30 fps 的屏摄视频，长度约 31.868 秒，SHA-256 为 `45d636359e62a2a7a97c91755b2c3442f1ce5f36f9924bb8c21b607e8684af21`。检查分布在全片的画面、切换前后的密集抽帧以及每半秒的通道标题。视频只提供一个监测窗口的可见行为。界面直接由 Rust 绘制，不嵌入屏摄画面。校正透视、眩光和裁边，增加 VI 图标、回放、模式、语言及进度控件。未进行像素一致性验收，也没有原程序隐藏菜单或硬件连接协议。
@@ -21,7 +23,7 @@
 | [旧录波来源清单](https://github.com/spacelibres/StarlinkDownlinkAnalysis/blob/main/provenance/legacy_research_import.json) 中的本机 NPY | 92,161,568 字节，小端 complex64，480 MS/s，约 24 ms | 自适应跟踪 17 帧通过。2472，首帧 GPS 1347023225.778764909 |
 | [LeoSOP 31 帧](https://github.com/spacelibres/LeoSOP/blob/37bfbbc11492e9ceb4a20bc0c968c513b244c67b/data/code5/real_frames_2025-02-23.json) | 两个频段的已解码记录 | Rust 回归测试复核 31 帧、110 码字。没有并入上面两条 IQ 时间轴 |
 
-原始 SHA-256 分别为 `c69e82022d45173cdcaf1a5fdc8a2b864e2d61e85ae819af54b16002044adae3` 和 `a218fc9d307b7c0f3acb8263529ab5a690618119604adbcc4847ea87e6272abf`。源码固定 [LeoSOP 0.1.103](https://github.com/spacelibres/LeoSOP/tree/37bfbbc11492e9ceb4a20bc0c968c513b244c67b/src/receiver) Rust 接收机版本。参考 [StarlinkDownlinkAnalysis 证据表](https://github.com/spacelibres/StarlinkDownlinkAnalysis/blob/main/docs/DECODE_MAP.md) 的控制记录边界和 [misaka666 的 PDU 研究](https://github.com/misaka666/Starlink-Downlink-Analysis)。仅处理离线广播状态。未实现通用接收机，未验证未知录波。
+原始 SHA-256 分别为 `c69e82022d45173cdcaf1a5fdc8a2b864e2d61e85ae819af54b16002044adae3` 和 `a218fc9d307b7c0f3acb8263529ab5a690618119604adbcc4847ea87e6272abf`。源码固定 [LeoSOP 0.1.103](https://github.com/spacelibres/LeoSOP/tree/37bfbbc11492e9ceb4a20bc0c968c513b244c67b/src/receiver) Rust 接收机版本。参考 [StarlinkDownlinkAnalysis 证据表](https://github.com/spacelibres/StarlinkDownlinkAnalysis/blob/main/docs/DECODE_MAP.md) 的控制记录边界和 [misaka666 的 PDU 研究](https://github.com/misaka666/Starlink-Downlink-Analysis)。离线处理广播状态及物理层纠错。未实现通用接收机，未验证未知录波。
 
 250 MS/s 以 480 MHz 处理网格上的 240000 + 640001.6k 为中心，搜索半径 100，粗频偏约 −171.1 kHz，相关阈值 0.34、精搜 0.55。480 MS/s 跟踪采用已知起点 639992 和初始频偏约 45.17 kHz。频偏包含本振和传播效应。两者均校验 H1/H2、MCS-5 码字和目录，再解析状态。散点取均衡后的首个 MCS-5 码字前 256 个复数值。波束候选在 135、156、163 字节三种布局中检验地心半径与 WGS84 椭球高，只有唯一满足 6350–6390 km 且绝对高度小于 100 m 的向量才显示。该筛选提供几何合理性，不能证明字段语义。候选分别约为 (30.281491, −97.623993) 与 (50.292173, 35.857573)。
 
@@ -38,6 +40,6 @@ IQ 模式以 N = 2048 的不重叠矩形窗执行复 FFT，零频居中，横轴
 
 ## 数学与软件验证
 
-Lean 4.7.0，Mathlib 固定到 [a45ae63](https://github.com/leanprover-community/mathlib4/tree/a45ae63747140c1b2cbad9d46f518015c047047a)。Downlink.lean 含 10 条定理，涵盖单位复旋转、FFT 蝶形、给定列正交条件下的能量恒等式、条件频谱归一化、频率间隔、八路边界、采样时标、时长、峰值上界和高度门限。未证明具体 FFT 实现的正交性、浮点舍入、接收机实现或广播内容真值。Rust 另测复单音、Parseval、原始录波、归档记录、时间轴、交互和版本。未验证实时接收能力或定位精度。
+Lean 4.7.0，Mathlib 固定到 [a45ae63](https://github.com/leanprover-community/mathlib4/tree/a45ae63747140c1b2cbad9d46f518015c047047a)。Downlink.lean 含 13 条定理，涵盖单位复旋转、FFT 蝶形、给定列正交条件下的能量恒等式、条件频谱归一化、频率间隔、八路边界、采样时标、时长、峰值上界、高度门限、资源区间、时钟单位换算和频带功率求和。未证明具体 FFT 实现的正交性、浮点舍入、接收机实现或广播内容真值。Rust 另测复单音、Parseval、原始录波、归档记录、时间轴、交互和版本。未验证实时接收能力或定位精度。
 
 VI 图标采用 [spacelibres/vi 原始 SVG](https://github.com/spacelibres/vi/blob/b9d766e3eb4dd8cef87d97f5792703ecab24a2b2/01-logos/icon-primary.svg)，Git blob e302e88cbe6e043b7bc0f1d7a369cebd645c1199。Aurora Jump 深色轨道与星球色。深色屏幕与通道色按参考界面适配。

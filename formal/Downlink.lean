@@ -68,4 +68,24 @@ theorem orthogonal_energy {ι : Type} [Fintype ι] [DecidableEq ι]
 theorem surface_gate (h : ℝ) (gate : |h| < 100) : -100 < h ∧ h < 100 :=
   abs_lt.mp gate
 
+
+-- Half-open non-pilot resource intervals. Bounds assume the table width.
+theorem next_word (start width count j : ℕ) (positive : 0 < width)
+    (inside : j < count) (bound : start + width * count ≤ 300 * 1004) :
+    start + width * j < start + width * (j+1) ∧
+    start + width * (j+1) ≤ 301200 := by
+  constructor
+  · exact Nat.add_lt_add_left (Nat.mul_lt_mul_of_pos_left (Nat.lt_succ_self j) positive) _
+  · exact le_trans (Nat.add_le_add_left (Nat.mul_le_mul_left width inside) start) bound
+
+theorem frame_ticks (n correction : ℝ) :
+    (n * 720000 + 4719600 - correction) * 50 / 27 =
+      (n / 750 + (4719600 - correction) / 540000000) * 1000000000 := by ring
+
+-- Linear power is conserved under the sum over a finite band partition.
+theorem group_power {ι : Type} [Fintype ι] (bin : ι → Fin 256) (p : ι → ℝ) :
+    (∑ b : Fin 256, ∑ i, if bin i = b then p i else 0) = ∑ i, p i := by
+  rw [Finset.sum_comm]
+  simp
+
 end Downlink

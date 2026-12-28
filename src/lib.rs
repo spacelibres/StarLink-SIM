@@ -1,3 +1,4 @@
+pub mod ofdm;
 use anyhow::{Context, Result, ensure};
 use leosop::{
     core::coordinates::ecef_to_geodetic,
@@ -44,6 +45,8 @@ pub struct Frame {
     pub cw: u32,
     pub points: Vec<[f32; 2]>,
     pub cfo_hz: f64,
+    pub sampling_scale: f64,
+    pub ofdm: ofdm::Physical,
 }
 pub struct Capture {
     pub profile: Profile,
@@ -83,12 +86,24 @@ pub fn analyze(iq: &[C], full_scale: f64) -> (Vec<Vec<f32>>, Vec<f32>) {
 }
 // Different message lengths place the ground vector at different offsets.
 // Only report a unique candidate on the WGS84 surface.
-fn beam(h: &frontend::H1Result, q: u32, dir: usize) -> Result<Option<[f64; 2]>> {
+struct Calibration {
+    ground: Option<[f64; 2]>,
+    gain: Vec<C>,
+    clock: ofdm::Clock,
+}
+fn calibrate(h: &frontend::H1Result, q: u32, dir: usize) -> Result<Calibration> {
     use leosop::code5::{parse_message, pn15::descramble_frozen_word};
     let mut bytes = Vec::new();
-    for i in 0..q.min(3) as usize {
+    let mut gain = vec![C::default(); ofdm::STRIDE];
+    let mut visits = vec![0.; ofdm::STRIDE];
+    for i in 0..q as usize {
         let word = frontend::decode_mcs5_word(&h.normalized, 228 + 2048 * i)?;
         bytes.extend(descramble_frozen_word(&word[..1024]));
+        for (j, &b) in word.iter().enumerate() {
+            let r = 228 + 2048 * i + j;
+            gain[r % ofdm::STRIDE] += h.normalized[r] * (1. - 2. * b as f64);
+            visits[r % ofdm::STRIDE] += 1.;
+        }
     }
     let mut candidates = vec![];
     for len in [135, 156, 163] {
@@ -103,13 +118,23 @@ fn beam(h: &frontend::H1Result, q: u32, dir: usize) -> Result<Option<[f64; 2]>> 
         }
         let (lat, lon, height) = ecef_to_geodetic(x, y, z);
         if height.abs() < 100.0 {
-            candidates.push([lat, lon])
+            candidates.push(([lat, lon], len))
         }
     }
-    Ok(if candidates.len() == 1 {
+    let unique = if candidates.len() == 1 {
         candidates.pop()
     } else {
         None
+    };
+    for (g, n) in gain.iter_mut().zip(visits) {
+        ensure!(n > 0., "missing calibration");
+        *g /= n;
+        ensure!(g.norm() > 0.1, "weak calibration");
+    }
+    Ok(Calibration {
+        ground: unique.map(|v| v.0),
+        gain,
+        clock: ofdm::clock(&bytes[dir..], unique.map(|v| v.1))?,
     })
 }
 
@@ -120,6 +145,7 @@ fn frame(
     scale: f64,
     cfo: f64,
     state: receiver::ReceivedIq,
+    models: &ofdm::Models,
 ) -> Result<Frame> {
     let m = state.message;
     ensure!(
@@ -137,21 +163,32 @@ fn frame(
         points.iter().flatten().all(|v| v.is_finite()),
         "invalid I/Q"
     );
+    let second = frontend::decode_pdu(&h.normalized, 228 + 2048 * state.q as usize, "h2")?;
+    ensure!(second.words == state.h2_words, "second header mismatch");
+    let reference = calibrate(&h, state.q, state.directory_len)?;
     Ok(Frame {
+        ofdm: ofdm::decode(
+            models,
+            &h,
+            &state.h2_words,
+            &reference.gain,
+            reference.clock,
+        )?,
         time_ms: epoch / 480000.,
         id: m.satellite_id,
         gps: format!("{}.{:09}", m.gps_second, m.gps_nano),
         xyz: m.ecef_m,
         velocity: m.velocity_mps,
         geo: [state.lat_deg, state.lon_deg, state.alt_m / 1000.],
-        ground: beam(&h, state.q, state.directory_len)?,
+        ground: reference.ground,
         cw: state.q,
         points,
         cfo_hz: cfo,
+        sampling_scale: scale,
     })
 }
 
-fn ut_frame(iq: &[C], slot: usize) -> Result<Frame> {
+fn ut_frame(iq: &[C], slot: usize, models: &ofdm::Models) -> Result<Frame> {
     let center = 240000. + slot as f64 * 640001.6;
     let coarse = -171096.296875;
     let (peak, score) =
@@ -166,7 +203,7 @@ fn ut_frame(iq: &[C], slot: usize) -> Result<Frame> {
         "pilot fit"
     );
     let state = receiver::receive_iq(iq, epoch, scale, cfo)?;
-    frame(iq, true, epoch, scale, cfo, state)
+    frame(iq, true, epoch, scale, cfo, state, models)
 }
 pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
     let (name, hash, size, rate) = profile.spec();
@@ -181,12 +218,12 @@ pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
         format!("{:x}", digest.finalize()) == hash,
         "SHA-256 mismatch {name}"
     );
-    let cache = root.join(format!("{name}.v1.json"));
+    let cache = root.join(format!("{name}.v2.json"));
     let mut frames = vec![];
     let mut rejected = vec![];
     let expected = match profile {
-        Profile::Ut => "a1f23bcfcdb1aa0c89ecd8256fcdad7738ef1cbdd7e9e5a504fe7ff1ce617e99",
-        Profile::Legacy => "f2e80592c07dcd9252ae8bfe6b28a7b80cab6db1651ae2df9ed178f5203882e3",
+        Profile::Ut => "3462501dd566f47b430e10c70e96d0c8ed78f96880234fb60b620c8f87adbbe0",
+        Profile::Legacy => "9cb8fe845f03840368962c684393993905a5f65b6d5d9b7888e28511b5ffc459",
     };
     let saved = fs::read(&cache).unwrap_or_default();
     let fresh = rebuild || format!("{:x}", Sha256::digest(&saved)) != expected;
@@ -201,8 +238,9 @@ pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
         Profile::Ut => {
             let iq = pss::read_ci16(&path, size / 4)?;
             if fresh {
+                let models = ofdm::Models::load(root)?;
                 for i in 0..37 {
-                    match ut_frame(&iq, i) {
+                    match ut_frame(&iq, i, &models) {
                         Ok(f) => frames.push(f),
                         Err(e) => rejected.push((i, e.to_string())),
                     }
@@ -213,9 +251,30 @@ pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
         Profile::Legacy => {
             let iq = legacy::read_npy_complex64(&path, size / 8)?;
             if fresh {
+                let models = ofdm::Models::load(root)?;
                 let report = legacy::track_legacy_adaptive(&iq, 639992., 45170.388, 17)?;
+                ensure!(report.frames.len() == 17, "partial legacy tracking");
+                let initial =
+                    (report.frames[16].epoch_480 - report.frames[0].epoch_480) / (16. * 640000.);
                 for f in report.frames {
-                    frames.push(frame(&iq, false, f.epoch_480, 1., f.cfo_hz, f.state)?);
+                    let mut scale = initial;
+                    let mut cfo = f.cfo_hz;
+                    for _ in 0..2 {
+                        let grid =
+                            frontend::capture_grid_with_ratio(&iq, f.epoch_480, scale, cfo, 1.)?;
+                        let residual = frontend::pilot_residual(&grid)?;
+                        scale *= 1. + residual.clock_fraction;
+                        cfo += residual.frequency_hz;
+                    }
+                    frames.push(frame(
+                        &iq,
+                        false,
+                        f.epoch_480,
+                        scale,
+                        cfo,
+                        f.state,
+                        &models,
+                    )?);
                 }
                 for reason in report.failures {
                     rejected.push((frames.len(), reason))
@@ -225,7 +284,10 @@ pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
             (iq, 1.)
         }
     };
-    ensure!(!frames.is_empty(), "no verified states");
+    ensure!(
+        frames.len() == if profile == Profile::Ut { 9 } else { 17 },
+        "partial verified state index"
+    );
     ensure!(
         frames.iter().all(|f| f.points.len() == 256
             && f.time_ms >= 0.

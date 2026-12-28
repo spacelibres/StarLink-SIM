@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod display;
 mod paint;
+mod replay;
 mod scene;
 use eframe::egui::*;
 use paint::*;
@@ -13,6 +14,10 @@ struct App {
     lang: usize,
     cjk: bool,
     source: usize,
+    eight: bool,
+    bands: replay::Replay,
+    ofdm: bool,
+    allocation: usize,
     time: f64,
     playing: bool,
     pin: Option<usize>,
@@ -44,7 +49,15 @@ impl App {
                     .position(|c| v == format!("{}", c.profile.spec().3))
             })
             .map_or(0, |i| i + 1);
+        let eight = captures.len() == 2 && source == 0 && !flag("--video");
         let mut app = Self {
+            bands: replay::Replay::new(&captures),
+            eight,
+            ofdm: flag("--ofdm") || eight,
+            allocation: arg("--allocation")
+                .and_then(|s| s.parse::<usize>().ok())
+                .unwrap_or(1)
+                .saturating_sub(1),
             captures,
             logo: ctx.load_texture("spacelibre", im, TextureOptions::LINEAR),
             lang,
@@ -63,7 +76,13 @@ impl App {
         app.time = arg("--time")
             .and_then(|v| v.parse::<f64>().ok())
             .filter(|t| t.is_finite())
-            .unwrap_or(if source == 0 { 0. } else { app.length() * 0.65 })
+            .unwrap_or(if eight {
+                1.8
+            } else if source == 0 {
+                0.
+            } else {
+                app.length() * 0.65
+            })
             .clamp(0., app.length());
         app
     }
@@ -71,12 +90,25 @@ impl App {
         self.source.checked_sub(1).map(|i| &self.captures[i])
     }
     fn length(&self) -> f64 {
-        self.raw().map_or(scene::LENGTH, |c| c.duration_ms)
+        if self.eight {
+            replay::LENGTH
+        } else {
+            self.raw().map_or(scene::LENGTH, |c| c.duration_ms)
+        }
     }
     fn switch(&mut self) {
-        self.source = (self.source + 1) % (1 + self.captures.len());
+        if self.eight {
+            self.eight = false;
+        } else {
+            self.source = (self.source + 1) % (1 + self.captures.len());
+            self.eight = self.source == 0 && self.captures.len() == 2;
+        }
+        self.ofdm = self.eight || self.source > 0;
+        self.allocation = 0;
         self.pin = None;
-        self.time = if self.source == 0 {
+        self.time = if self.eight {
+            1.8
+        } else if self.source == 0 {
             0.
         } else {
             self.length() * 0.65
@@ -166,6 +198,18 @@ impl App {
             )
         {
             self.switch()
+        }
+        if key(Key::O)
+            || click(
+                "ofdm",
+                1748.,
+                91.,
+                138.,
+                40.,
+                d.l("切换广播和 OFDM", "State / OFDM", "Datos / OFDM"),
+            )
+        {
+            self.ofdm = !self.ofdm;
         }
         if key(Key::P)
             || click(
@@ -283,8 +327,54 @@ impl App {
                 }
             }
         }
-        let c = self.raw();
         let t = self.time;
+        let rows = display::rows(
+            &self.captures,
+            self.source.checked_sub(1).map(|i| &self.captures[i]),
+            t,
+            self.eight.then_some(&self.bands),
+        );
+        let selected = if let Some(c) = self.raw() {
+            c.at(t).saturating_sub(1)
+        } else {
+            self.pin.unwrap_or_else(|| {
+                if self.eight {
+                    (t / 2.) as usize % 8
+                } else {
+                    scene::selected(t)
+                }
+            })
+        };
+        let row = rows.iter().find(|r| r.idx == selected);
+        if self.ofdm
+            && let Some(f) = row.and_then(|r| r.f)
+        {
+            let n = f.ofdm.allocations.len();
+            self.allocation = self.allocation.min(n - 1);
+            if key(Key::ArrowDown) {
+                self.allocation = (self.allocation + 1) % n
+            }
+            if key(Key::ArrowUp) {
+                self.allocation = (self.allocation + n - 1) % n
+            }
+            for j in 0..n {
+                if click(
+                    &format!("alloc{j}"),
+                    1362.,
+                    536. + 46. * j as f32,
+                    524.,
+                    42.,
+                    "I / Q",
+                ) {
+                    self.allocation = j;
+                    self.playing = false;
+                    if self.eight {
+                        self.pin = Some(selected)
+                    }
+                }
+            }
+        }
+        let c = self.raw();
         let size = 54. * d.scale;
         d.p.image(
             self.logo.id(),
@@ -312,6 +402,19 @@ impl App {
                 ),
             );
             d.num(963., 35., 21., MINT, "SHA-256 OK");
+        } else if self.eight {
+            d.num(395., 35., 22., FG, "IQ   /   250 + 480 MS/s");
+            d.txt(
+                765.,
+                35.,
+                21.,
+                GOLD,
+                d.l(
+                    "两份录波复用，非同步",
+                    "2 sources · unsynced",
+                    "2 fuentes sin sincronía",
+                ),
+            );
         } else {
             d.num(395., 35., 24., FG, "IW 48DR  /  J11");
             d.line(620., 17., 620., 52., 1.5, GRID);
@@ -319,10 +422,27 @@ impl App {
         }
         d.block(1160., 10., 213., 49., rgb(0x253953));
         let mode = c.map_or_else(
-            || d.l("八路仿真", "Simulation", "Simulación").to_owned(),
+            || {
+                if self.eight {
+                    d.l("八路复用", "8 IQ views", "8 vistas IQ")
+                } else {
+                    d.l("视频仿真", "Simulation", "Simulación")
+                }
+                .to_owned()
+            },
             |c| format!("IQ  {} M", c.profile.spec().3),
         );
-        d.mid(1250., 35., 22., if c.is_some() { MINT } else { GOLD }, mode);
+        d.mid(
+            1250.,
+            35.,
+            22.,
+            if self.eight || c.is_some() {
+                MINT
+            } else {
+                GOLD
+            },
+            mode,
+        );
         d.line(1340., 27., 1348., 35., 2., DIM);
         d.line(1348., 35., 1340., 43., 2., DIM);
         d.txt(
@@ -333,7 +453,7 @@ impl App {
             if c.is_some() {
                 d.l("帧", "Frame", "Trama")
             } else {
-                d.l("实时解码", "Active", "Activos")
+                d.l("当前帧", "Current", "Actual")
             },
         );
         d.num(
@@ -343,6 +463,8 @@ impl App {
             MINT,
             if let Some(c) = c {
                 format!("{}/{}", c.at(t), c.frames.len())
+            } else if self.eight {
+                format!("{} / 8", rows.iter().filter(|r| r.current).count())
             } else {
                 format!("{} / 8", scene::active(t).len())
             },
@@ -383,20 +505,29 @@ impl App {
                 d.l("已暂停", "Paused", "Pausa")
             },
         );
-        display::spectrum(&d, c, t, self.hold);
-        let rows = display::rows(&self.captures, c, t);
-        let selected = if let Some(c) = c {
-            c.at(t).saturating_sub(1)
-        } else {
-            self.pin.unwrap_or_else(|| scene::selected(t))
-        };
-        display::table(&d, c, &rows, selected, hover);
+        display::spectrum(
+            &d,
+            c,
+            t,
+            self.hold,
+            self.eight.then_some((&self.bands, &self.captures)),
+        );
+        display::table(
+            &d,
+            c,
+            &rows,
+            selected,
+            hover,
+            self.eight,
+            self.ofdm.then_some(self.allocation),
+        );
         display::detail(
             &d,
-            rows.iter().find(|r| r.idx == selected),
-            c.is_some(),
-            self.pin.is_some(),
+            row,
+            c.is_some() || self.eight,
+            c.is_none().then_some(self.pin.is_some()),
             t,
+            self.ofdm.then_some(self.allocation),
         );
         let cursor = 16. + 1888. * (self.time / self.length()) as f32;
         d.line(16., 1022., 1904., 1022., 3., GRID);
@@ -433,6 +564,34 @@ impl App {
             );
             d.num(923., y, 22., FG, c.rejected.len());
             d.num(1040., y, 20., DIM, "PL 1024");
+        } else if self.eight {
+            let frames = self.captures.iter().flat_map(|c| &c.frames);
+            let n = frames.clone().count();
+            let (passed, total) = frames
+                .flat_map(|f| &f.ofdm.allocations)
+                .fold((0, 0), |(p, n), a| (p + a.passed(), n + a.words));
+            d.txt(
+                35.,
+                y,
+                21.,
+                DIM,
+                d.l("原始帧", "Source frames", "Tramas fuente"),
+            );
+            d.num(219., y, 23., FG, n);
+            d.num(305., y, 22., MINT, format!("H2 FEC   {passed} / {total}"));
+            d.txt(
+                665.,
+                y,
+                21.,
+                DIM,
+                d.l(
+                    "所选通道源时刻",
+                    "Selected source time",
+                    "Tiempo de la fuente",
+                ),
+            );
+            let (_, ms) = replay::cursor(&self.captures, selected, t);
+            d.num(937., y, 22., FG, format!("{ms:.6} ms"));
         } else {
             let [snap, pairs, broadcast] = scene::counters(t);
             for (x, title, v) in [
@@ -453,7 +612,7 @@ impl App {
             y,
             20.,
             MINT,
-            if c.is_some() {
+            if self.eight || c.is_some() {
                 format!("{speed} ms/s")
             } else {
                 format!("{speed}×")
@@ -534,7 +693,18 @@ fn main() -> anyhow::Result<()> {
             })
         }).collect::<Vec<_>>();
         let report = serde_json::json!({"version":env!("CARGO_PKG_VERSION"),
-            "scope":"independent IQ sources only","xyz":"ECEF m","velocity":"ECEF m/s",
+            "scope":"independent IQ sources only",
+            "virtual_lanes":if captures.len()==2 {(0..8).map(|i|{
+                let(c,ms)=replay::cursor(&captures,i,0.);
+                serde_json::json!({"lane":i+1,"source":c.profile.spec().0,"offset_ms":ms,"period_ms":c.duration_ms})
+            }).collect::<Vec<_>>()}else{vec![]},
+            "ofdm":{"table_sha256":starlink_sim::ofdm::TABLE_SHA,"graph_sha256":starlink_sim::ofdm::GRAPH_SHA,
+            "intervals":"non-pilot resources, zero-based [start,stop)",
+            "tail_db_re_h1":"mean equalized power in unmapped suffix relative to mean H1 MCS5 power, dB",
+            "fec":"zero syndrome only, not application data validation",
+            "codeword_sha256":"transmitted bits packed LSB first per byte",
+            "shifted_failed":"unsatisfied rows after rotating final decisions left one bit",
+            "nearest_rms":"RMS distance to nearest ideal point, decision directed"},"xyz":"ECEF m","velocity":"ECEF m/s",
             "geo":"WGS84 lat deg, lon deg, ellipsoidal height km","gps":"GPS seconds",
             "ground":"candidate lat deg, lon deg","time_ms":"PSS time from start of file","captures":series});
         serde_json::to_writer_pretty(std::fs::File::create_new(path)?, &report)?;
@@ -636,5 +806,45 @@ mod tests {
         assert_eq!(app.raw().unwrap().at(app.time), 9);
         press(&ctx, &mut app, Key::M);
         assert_eq!(app.source, 0);
+    }
+
+    #[test]
+    #[ignore = "requires both source files"]
+    fn eight_lane_replay() {
+        let ctx = Context::default();
+        let cs = [Profile::Ut, Profile::Legacy]
+            .map(|p| load(std::path::Path::new("data"), p, false).unwrap());
+        let mut app = App::new(&ctx, Vec::from(cs), logo());
+        assert!(app.eight && app.ofdm);
+        press(&ctx, &mut app, Key::Space);
+        press(&ctx, &mut app, Key::Home);
+        press(&ctx, &mut app, Key::Num1);
+        for j in 0..=500 {
+            let t = j as f64 / 10.;
+            let rows = display::rows(&app.captures, None, t, Some(&app.bands));
+            let (bands, peak) = app.bands.spectrum(&app.captures, t);
+            assert_eq!(bands.len(), 2048);
+            assert_eq!(rows.len(), 8);
+            for (i, row) in rows.iter().enumerate() {
+                let c = &app.captures[i % 2];
+                let ms = (t + (i / 2) as f64 * c.duration_ms * 0.25) % c.duration_ms;
+                let f = c.frames.iter().rev().find(|f| f.time_ms <= ms);
+                assert_eq!(row.f.map(|f| &f.gps), f.map(|f| &f.gps));
+                let bin = &bands[i * 256..(i + 1) * 256];
+                assert!(bin.iter().zip(&peak[i * 256..]).all(|(b, p)| p >= b));
+                let power = starlink_sim::db(bin.iter().map(|z| 10f64.powf(*z as f64 / 10.)).sum());
+                assert!((row.power - power).abs() < 1e-4);
+                assert!(row.power <= 0.);
+            }
+        }
+        app.time = 1.;
+        press(&ctx, &mut app, Key::ArrowDown);
+        assert_eq!(app.allocation, 1);
+        press(&ctx, &mut app, Key::O);
+        assert!(!app.ofdm);
+        for (source, eight) in [(0, false), (1, false), (2, false), (0, true)] {
+            press(&ctx, &mut app, Key::M);
+            assert_eq!((app.source, app.eight), (source, eight));
+        }
     }
 }
