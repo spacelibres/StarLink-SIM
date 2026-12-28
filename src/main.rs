@@ -24,6 +24,7 @@ struct App {
     eight: bool,
     bands: replay::Replay,
     ofdm: bool,
+    beam: bool,
     allocation: usize,
     time: f64,
     playing: bool,
@@ -73,7 +74,8 @@ impl App {
             atlas: atlas::Atlas::new(grid, grid_source, grid_frame),
             bands: replay::Replay::new(&captures),
             eight,
-            ofdm: flag("--ofdm") || eight,
+            ofdm: (flag("--ofdm") || eight) && !flag("--beam"),
+            beam: flag("--beam") && (eight || source > 0),
             allocation: arg("--allocation")
                 .and_then(|s| s.parse::<usize>().ok())
                 .unwrap_or(1)
@@ -125,6 +127,7 @@ impl App {
             self.eight = self.source == 0 && self.captures.len() == 2;
         }
         self.ofdm = self.eight || self.source > 0;
+        self.beam = false;
         self.allocation = 0;
         self.pin = None;
         self.time = if self.eight {
@@ -260,6 +263,25 @@ impl App {
         }
         if key(Key::O) || click("ofdm", 1748., 91., 138., 40., d.tr("State / OFDM")) {
             self.ofdm = !self.ofdm;
+            self.beam = false;
+        }
+        if (self.eight || self.source > 0)
+            && (key(Key::B)
+                || (!self.ofdm
+                    && click(
+                        "beam",
+                        1352.,
+                        827.,
+                        540.,
+                        174.,
+                        d.tr("Future beam allocation candidates"),
+                    )))
+        {
+            self.beam = !self.beam;
+            self.ofdm = false;
+            if self.beam {
+                self.playing = false;
+            }
         }
         if key(Key::P) || click("hold", 1062., 85., 177., 43., d.tr("Toggle peak hold   P")) {
             self.hold = !self.hold
@@ -533,6 +555,7 @@ impl App {
             c.is_none().then_some(self.pin.is_some()),
             t,
             self.ofdm.then_some(self.allocation),
+            self.beam,
         );
         let cursor = 16. + 1888. * (self.time / self.length()) as f32;
         d.line(16., 1022., 1904., 1022., 3., GRID);
@@ -736,8 +759,8 @@ fn main() -> anyhow::Result<()> {
             "scope":"Replay counts include only the loaded IQ captures. m28_history is a separate archived projection.",
             "verified_csv":project.as_ref().map(|_|serde_json::json!({"name":starlink_sim::beacon::CSV,"sha256":starlink_sim::beacon::CSV_SHA256,"pairs":starlink_sim::beacon::COUNT,"precision":"complex64","additional_captures":0})),
             "m28_history":starlink_sim::m28::history(),
-            "m28_note":"C and T independently group 5-byte fields and 2-byte labels, in first-observed order. Only whole segments qualify. Descriptors are bitwise rereads. next_header_gap is the next scanned start minus the current start within one record. Split trials compare metadata before width checks. Qin gap_histogram [bytes,count], gap_exceptions [frame,start,bytes]. History histogram [C,T,bytes,count], lag_equal [lag,equal,pairs], m28_equal [L source,L target,equal], Qin links [source,target,counter step]. No user or terminal association. Null terminal count means unknown. The separate SID test applies only to 60-bit broadcast descriptors.",
-            "doppler_note":"Stationary Code 5 ground reference, h=0 m, first-order ECEF. CFO includes frequency errors. H3 centers within 1 mm are candidates only. Arc checks exclude incomplete bodies and remove a fitted constant and linear drift. No terminal fix.",
+            "m28_note":"C and T independently group 5-byte fields and 2-byte labels, in first-observed order. Only whole segments qualify. Descriptors are bitwise rereads. next_header_gap is the next scanned start minus the current start within one record. Split trials compare metadata before width checks. Qin gap_histogram [bytes,count], gap_exceptions [frame,start,bytes]. History histogram [C,T,bytes,count], lag_equal [lag,equal,pairs], m28_equal [L source,L target,equal], Qin links [source,target,counter step]. The separate SID test applies only to 60-bit broadcast descriptors.",
+            "doppler_note":"Stationary Code 5 ground reference, h=0 m, first-order ECEF. CFO includes frequency errors. H3 centers within 1 mm are candidates only. Arc checks exclude incomplete bodies and remove a fitted constant and linear drift.",
             "grid":{"body":"slots 2..301 inclusive, k=-512..511, 1004 data positions per slot",
             "geometry":"r=1004*(s-2)+q, first and last inclusive, stop exclusive",
             "gain":"one complex least-squares gain per frame from 228 reencoded H1 resources",
@@ -941,6 +964,10 @@ mod tests {
         assert_eq!(app.allocation, 1);
         press(&ctx, &mut app, Key::O);
         assert!(!app.ofdm);
+        press(&ctx, &mut app, Key::B);
+        assert!(app.beam && !app.playing && !app.ofdm);
+        press(&ctx, &mut app, Key::B);
+        assert!(!app.beam);
         for (source, eight) in [(0, false), (1, false), (2, false), (0, true)] {
             press(&ctx, &mut app, Key::M);
             assert_eq!((app.source, app.eight), (source, eight));

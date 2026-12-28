@@ -2,7 +2,7 @@
 
 # StarLink-SIM
 
-**v0.1.16** · Rust 2024 · [官网 / Website](https://spacelibres.github.io/StarLink-SIM/) · [下载 / Releases](https://github.com/spacelibres/StarLink-SIM/releases/latest) · [中文](#zh) · [English](#en) · [研究文档 / Research](#research) · [版本记录 / Changelog](CHANGELOG.md)
+**v0.1.17** · Rust 2024 · [官网 / Website](https://spacelibres.github.io/StarLink-SIM/) · [下载 / Releases](https://github.com/spacelibres/StarLink-SIM/releases/latest) · [中文](#zh) · [English](#en) · [研究文档 / Research](#research) · [版本记录 / Changelog](CHANGELOG.md)
 
 离线查看 Ku 波段录播中的 OFDM 资源、星座和校验结果，或按 UTC 回放 S 波段功率谱。所有分析在本机运行。
 
@@ -37,19 +37,19 @@ cargo run --release --locked -- --video --lang zh-CN --time 15.4 --paused
 
 - **Ku 单源**。按下方[输入清单](#inputs)取得模型和公开的 250 MS/s 文件，再运行帧格示例。首次重建按固定 SHA-256 检查输入，在本机生成 v10 索引。只加载一份录播也可用，另一来源不会产生实测数据。
 - **Ku 双源**。另需散列匹配的旧版 `data/Starlink_Downlink_IQ.npy`。两份文件都在默认目录且无参数时打开 L02。监测台有 26 个跟踪帧，图册另列两条边界记录。八个窗口交替复用两份异步录播，偏移为各自时长的 0、¼、½、¾。不能把它们当作八路同步测量。
-- **S 波段**。使用 Scott Tilley 2025 年 10 月的 18,405 个 BIN，按每条 UTC 和积分时长索引，读取 1,104,286 条完整谱。末文件保留 46 条，忽略 17,088 个不完整字节。原始文件是功率谱，缺少复数相位，无法从中恢复 Ku 帧、M28 或终端身份。见[回放说明](docs/SBAND.md)。
+- **S 波段**。使用 Scott Tilley 2025 年 10 月的 18,405 个 BIN，按每条 UTC 和积分时长索引，读取 1,104,286 条完整谱。末文件保留 46 条，忽略 17,088 个不完整字节。原始文件是功率谱，缺少复数相位，无法从中恢复 Ku 复数帧或 M28 字段。见[回放说明](docs/SBAND.md)。
 
 ### 操作
 
 | 视图 | 操作 |
 | --- | --- |
 | 通用 | F2 选择语言，L 循环切换，F11 全屏，Esc 退出菜单或全屏 |
-| 监测台 | M 切换可用来源与模式，G 进入帧格，O 切换状态和分配，空格播放或暂停，S 变速，P 峰值保持，1–8 锁定，R 轮播 |
+| 监测台 | M 切换可用来源与模式，G 进入帧格，O 切换广播与分配，B 展开未来波束分配候选，空格播放或暂停，S 变速，P 峰值保持，1–8 锁定，R 轮播 |
 | 帧格 | M 换来源，← → 换帧，↑ ↓ 选区，点击格子后用 [ 和 ] 逐点移动，D 切换幅度，Z 放大，空格每 1.5 秒切一帧 |
 | 记录 | 选 02 广播区或分配区后按 B，Page Up / Page Down 翻页，V 查看参考多普勒 |
 | S 波段 | T 输入 UTC，Enter 确认。点击日期、进度条或瀑布图定位，← → 逐条，S 变速，R 循环，Z 切换频宽 |
 
-`--time` 在演示模式中为秒，在 IQ 模式中为毫秒。帧和区域参数从 1 开始，L 编号从 00 开始。旧版 L02 中 H2 使用 BPSK，紧随的 M10 使用 QPSK，每码字 8192 个资源，对应 16384 个编码位。M28 的 C、T 是文件内分组，不能据此判断设备数量或用户位置。见[帧格](docs/FRAME-GRID.md)和 [M28](docs/M28.md)。
+`--time` 在演示模式中为秒，在 IQ 模式中为毫秒。帧和区域参数从 1 开始，L 编号从 00 开始。旧版 L02 中 H2 使用 BPSK，紧随的 M10 使用 QPSK，每码字 8192 个资源，对应 16384 个编码位。M28 的 C、T 按文件内字段首次出现的顺序分组。见[帧格](docs/FRAME-GRID.md)和 [M28](docs/M28.md)。
 
 <a id="en"></a>
 
@@ -65,23 +65,27 @@ Clone and build with the commands above using stable Rust with edition 2024 supp
 
 - **One Ku capture.** Fetch the models and UT file below. Rebuilding validates the input hashes and creates local v10 indices. A second capture is optional.
 - **Two Ku captures.** Supply the pinned Legacy NPY as well. With both captures and no arguments the app opens L02. The monitor has 26 tracked frames. The atlas adds two edge entries. Eight views alternate the two asynchronous sources, with offsets of 0, ¼, ½ and ¾ of each duration. They do not constitute eight simultaneous measurements.
-- **S band.** The October 2025 Scott Tilley archive has 18,405 files and 1,104,286 complete spectra. Replay uses each UTC start and integration duration. Forty-six records survive in the last file. The remaining 17,088 bytes are incomplete. Power alone cannot recover complex phase, Ku frames, M28 or terminal identity. See the [S-band guide](docs/SBAND.md).
+- **S band.** The October 2025 Scott Tilley archive has 18,405 files and 1,104,286 complete spectra. Replay uses each UTC start and integration duration. Forty-six records survive in the last file. The remaining 17,088 bytes are incomplete. Power alone cannot recover complex phase, Ku frames or M28 fields. See the [S-band guide](docs/SBAND.md).
 
 ![单源监测台 / Single-source IQ monitor](docs/images/utc.png)
 
-*图 3 · UT 单源，文件内时刻 28.6 ms。 / Fig. 3 · Single UT capture at 28.6 ms of file time.*
+*图 3 · UT 单源，文件内时刻 14 ms。 / Fig. 3 · Single UT capture at 14 ms of file time.*
+
+![未来波束分配候选 / Future beam allocation candidates](docs/images/beam.png)
+
+*图 3b · 在广播详情点击区域候选或按 B，读出 U03 的 14 组位图。 / Fig. 3b · Click the region in Broadcast or press B to inspect the 14 groups of U03.*
 
 ### Controls
 
 | View | Action |
 | --- | --- |
 | All | F2 selects a locale, L cycles, F11 toggles fullscreen, Esc closes the picker or fullscreen |
-| Monitor | M cycles available modes, G opens the grid, O switches state and allocations, Space toggles playback, S changes speed, P holds peaks, 1–8 pin views and R resumes rotation |
+| Monitor | M cycles available modes, G opens the grid, O toggles broadcast and allocations, B expands future beam allocation candidates, Space toggles playback, S changes speed, P holds peaks, 1–8 pin views and R resumes rotation |
 | Grid | M switches captures. Left/right select frames, up/down select regions. Click a cell and step with [ and ]. D switches magnitude, Z zooms, Space advances every 1.5 seconds |
 | Records | Select region 02 or an allocation. B shows bytes. Page Up and Page Down navigate. V shows reference Doppler |
 | S band | T accepts UTC, Enter confirms. Select a day, timeline or waterfall position. Left/right step, S changes speed, R loops, Z changes span |
 
-`--time` uses demo seconds or IQ milliseconds. CLI frames and regions are one-based. Legacy labels start at L00. In L02 the BPSK H2 header precedes QPSK M10, with 8192 resources for 16384 coded bits per word. M28 groups C and T are local to a file. Neither device count nor user position follows. See the [grid](docs/FRAME-GRID.md#english) and [M28](docs/M28.md#english).
+`--time` uses demo seconds or IQ milliseconds. CLI frames and regions are one-based. Legacy labels start at L00. In L02 the BPSK H2 header precedes QPSK M10, with 8192 resources for 16384 coded bits per word. M28 groups C and T are local to a file. See the [grid](docs/FRAME-GRID.md#english) and [M28](docs/M28.md#english).
 
 <a id="inputs"></a>
 
@@ -97,7 +101,7 @@ curl -fL --create-dirs -o data/ar4ja_effective_rows.json https://raw.githubuserc
 curl -fL --create-dirs -o data/Starlink_Downlink_IQ_250MSps.bin https://github.com/misaka666/Starlink-Downlink-Analysis/releases/download/v2.0.0/Starlink_Downlink_IQ_250MSps.bin
 cargo run --release --locked -- --data data --rebuild
 cargo run --release --locked -- --grid --source 250 --frame 3 --region 4 --lang zh-CN
-cargo run --release --locked -- --source 250 --time 28.6 --lang en --paused
+cargo run --release --locked -- --source 250 --time 14 --lang zh-CN --paused
 cargo run --release --locked -- --atlas frames.html --report iq-report.json
 ```
 
@@ -152,14 +156,14 @@ lake exe cache get
 lake build
 ```
 
-标签检查需干净工作树和完整注释标签历史。另在仓库根目录使用下列命令验证两份固定 Ku 数据，S 波段测试见专页。持续集成流程见 [verify.yml](.github/workflows/verify.yml)。[Lean 文件](formal/Downlink.lean) 的 35 条定理或引理只覆盖所列数学命题，不证明接收机、浮点实现、卫星身份或业务含义。
+标签检查需干净工作树和完整注释标签历史。另在仓库根目录使用下列命令验证两份固定 Ku 数据，S 波段测试见专页。持续集成流程见 [verify.yml](.github/workflows/verify.yml)。[Lean 文件](formal/Downlink.lean) 的 35 条定理或引理只覆盖所列数学命题，包括时隙索引和边界。
 
-The tag check requires a clean full clone with annotated releases. In the repository root, the additional command below exercises both pinned Ku captures. S-band tests are described separately. See [CI](.github/workflows/verify.yml). The 35 theorems or lemmas in [Lean](formal/Downlink.lean) cover the stated mathematical claims only. They do not certify the receiver, floating-point implementation, satellite identity or service semantics.
+The tag check requires a clean full clone with annotated releases. In the repository root, the additional command below exercises both pinned Ku captures. S-band tests are described separately. See [CI](.github/workflows/verify.yml). The 35 theorems or lemmas in [Lean](formal/Downlink.lean) cover the stated mathematical claims only. These include slot indexing and bounds.
 
 ```sh
 cargo test --release --locked -- --include-ignored --skip annotated_release --skip all_recordings --skip local_player_controls
 ```
 
-图 1、3 为 UT 数据的可视化，作者 Wenkai Qin、Mark L. Psiaki、John R. Bowman、Todd E. Humphreys，2026，[来源及 CC BY 4.0](docs/NOTICES.md)。图 2、4 无录播输入。图标和主配色来自 [spacelibre VI](https://github.com/spacelibres/vi)。
+图 1、3、3b 为 UT 数据的可视化，作者 Wenkai Qin、Mark L. Psiaki、John R. Bowman、Todd E. Humphreys，2026，[来源及 CC BY 4.0](docs/NOTICES.md)。图 2、4 无录播输入。图标和主配色来自 [spacelibre VI](https://github.com/spacelibres/vi)。
 
-Figures 1 and 3 visualize UT data by Wenkai Qin, Mark L. Psiaki, John R. Bowman and Todd E. Humphreys (2026), [source and CC BY 4.0](docs/NOTICES.md#english). Figures 2 and 4 require no recording. The mark and primary colors follow [spacelibre VI](https://github.com/spacelibres/vi).
+Figures 1, 3 and 3b visualize UT data by Wenkai Qin, Mark L. Psiaki, John R. Bowman and Todd E. Humphreys (2026), [source and CC BY 4.0](docs/NOTICES.md#english). Figures 2 and 4 require no recording. The mark and primary colors follow [spacelibre VI](https://github.com/spacelibres/vi).

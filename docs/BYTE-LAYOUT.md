@@ -16,13 +16,13 @@
 | 250 MS/s | 43 | 1,049,504 | 792 | 1,678 | 1,017,590 | 29,444 | 133 | 880 |
 | 合计 | 77 | 1,471,504 | 1,128 | 2,296 | 1,427,874 | 40,206 | 169 | 1,228 |
 
-完整分配里有 27 个 CRC24 目录。75 项含记录，另两项 MCS 5 各有 8 字节目录和 120 个零字节。标签 80、90、B8 分别出现 3、24、142 次。此处只报告实测结构，标签用途、头内未知位、子段业务含义、零尾用途均未确认。程序不导出子段正文。
+完整分配里有 27 个 CRC24 目录。75 项含记录，另两项 MCS 5 各有 8 字节目录和 120 个零字节。标签 80、90、B8 分别出现 3、24、142 次。按标签、头部、子段和零尾列出实测结构。程序不导出子段正文。
 
 U10 另有四个 H2 分配。MCS 66 仅有前 6 个完整码字，共 9,216 / 69,120 字节。88 字节目录通过 CRC24，前缀的 90 候选占 [88, 156)，包含一个 64 字节子段。整条链无尾部证据，单列于 prefix_candidates。其后 MCS 70、71、85 没有完整码字。头部给出的容量不能补回丢失的采样。
 
 ## 读取方法和限制
 
-- [Liu 等，附录 A](https://arxiv.org/abs/2610.29387v2) 用于物理层帧格与区域核对。后续结构另据本地 StarlinkBeacon E091、E103、E134、E151、E166、E311、E380，以及 [公开接收机的模型版本](https://github.com/yyisahandsomeboy/starlink_phy/tree/e03a975ef91f2ee4e3149da27a5daede5d6b304f/matlab/protocol_receiver/models)。这些扩展结论的范围限于本次样本。
+- [Liu 等，附录 A](https://arxiv.org/abs/2610.29387v2) 用于物理层帧格与区域核对。后续结构另据本地 StarlinkBeacon E091、E103、E134、E151、E166、E311、E380，以及 [公开模型版本](https://github.com/yyisahandsomeboy/starlink_phy/tree/e03a975ef91f2ee4e3149da27a5daede5d6b304f/matlab/protocol_receiver/models)。这些扩展结论的范围限于本次样本。
 - H1 后的 MCS 5 控制区单列。28 个目录全部通过 CRC24。目录第 5、6 字节按小端右移四位得到首记录跨度。28 帧均为 163 字节，和地面坐标候选长度一致，末端实测 08 5D 标记。首记录相对 [66, 94) 有四个 7 字节条目，共 112 个。按 E151 验证标签交替、编号高位共享及低位关系、条目顺序和尾部形式。编号关联对象未知。完整目录与后续记录见[逐帧广播清单](BROADCAST.md)。
 - 每项 H2 分配只连接从起点连续通过校验的完整码字。每字取前 K 位，按 LeoSOP 固定 PN15 模型逐字复位，按字节低位在先打包。STD 是当前星座标号。仅在每条校验方程权重都为偶数且整段完整时比较互补极性。双解不接收。本次 6 项为 INV，涉及 MCS 10、12、27。原始码字摘要保留。另以 PN 相位前后偏移一位和省略 PN 做对照，未出现通过的目录或闭合项。有限对照无法证明一般误判概率。
 - 目录从字节 0 读取小端长度并校验 CRC24。紧凑目录由偏移 5 开始，低四位为 7 时占两字节且后接标签 3，标签 3 占五字节。终止标签低四位为 F，终止两字节之后至 CRC 前只允许 FF。8 字节目录单列。CRC24 仅覆盖目录。
@@ -31,9 +31,9 @@ U10 另有四个 H2 分配。MCS 66 仅有前 6 个完整码字，共 9,216 / 69
 
 ## 可复验性
 
-`cargo test --release --locked --test archive byte_boundaries -- --ignored` 核对 E380 的 32 项系统字节 SHA-256、目录长度、每条记录的头长、偏移、低四位、子段和零尾。另核对 E311 的 9 项 MCS 57 和 92 记录边界。测试文件仅含结构及摘要，运行时接收机不读它们。同源 IQ 的旧实现对照不能替代独立采集。
+`cargo test --release --locked --test archive byte_boundaries -- --ignored` 核对 E380 的 32 项系统字节 SHA-256、目录长度、每条记录的头长、偏移、低四位、子段和零尾。另核对 E311 的 9 项 MCS 57 和 92 记录边界。测试文件仅含结构及摘要，回放时不读它们。同源 IQ 的旧实现对照不能替代独立采集。
 
-Lean 的 descriptor_unique 和 children_bounded 验证长度与终止位分解的唯一性，以及给定容量和正长度假设下相邻子段的顺序及上界。Rust 测试覆盖截断、不连续字、错误目录、可选条目位扰动、错误长度和实测容量守恒。形式证明未覆盖浮点接收机、Rust 实现等价性或业务语义。
+Lean 的 descriptor_unique 和 children_bounded 验证长度与终止位分解的唯一性，以及给定容量和正长度假设下相邻子段的顺序及上界。Rust 测试覆盖截断、不连续字、错误目录、可选条目位扰动、错误长度和实测容量守恒。
 
 ## English
 
@@ -49,10 +49,10 @@ The partial U10 has four more allocations. Only six MCS 66 words are complete (9
 
 ### Methods and checks
 
-The grid uses Liu Appendix A. Record analysis uses the listed StarlinkBeacon experiments and pinned receiver models. The H1-associated MCS 5 region is counted separately. All 28 control directories pass CRC24. The little-endian field in directory bytes 5 and 6 shifted right by four gives a 163-byte first record in every case, ending at 08 5D. Four optional seven-byte entries at relative [66,94) give 112 entries. E151 checks label alternation, shared upper ID bits, lower-bit relations, order and tail patterns without identifying the associated entity.
+The grid uses Liu Appendix A. Record analysis uses the listed StarlinkBeacon experiments and pinned models. The H1-associated MCS 5 region is counted separately. All 28 control directories pass CRC24. The little-endian field in directory bytes 5 and 6 shifted right by four gives a 163-byte first record in every case, ending at 08 5D. Four optional seven-byte entries at relative [66,94) give 112 entries. E151 checks label alternation, shared upper ID bits, lower-bit relations, order and tail patterns without identifying the associated entity.
 
 For H2, concatenate only consecutive verified whole words from the start. Take K bits each, restart the fixed PN15 model and pack LSB first. STD denotes current labeling. Compare complementary polarity only on a complete allocation with even parity-row weights. Reject ambiguity. Six INV cases involve MCS 10, 12 and 27. Neither a ±1 PN shift nor omission produced a valid directory or closure. This does not estimate a general false-positive rate.
 
 Read the little-endian size at byte 0. CRC24 covers the directory only. In the compact format at offset 5, low nibble 7 occupies two bytes followed by tag 3, which occupies five. After the two-byte F terminator only FF is allowed before CRC. Eight-byte directories are separate. Read records sequentially from the end of the directory or the allocation start. From bit 20, each 12-bit little-endian descriptor holds the last flag in bit zero and a positive length in the high eleven bits. Header bytes are ceil((20+12n)/8). Closure requires a continuous chain within capacity ending exactly or followed by observed zeros. This validates bounds only.
 
-See `control` and `ofdm.allocations[].layout`. The verified prefix and expected capacity are separate. A null zero tail means no confirmed closure or inapplicability, whereas zero means exact use. Systematic hashes cover observed prefixes. Word hashes cover original corrected decisions. The test above compares 32 E380 systematic hashes and directory, record, nibble, child and padding data, plus nine E311 MCS 57/92 boundaries. Fixtures are excluded from runtime and use the same samples. Lean checks descriptor uniqueness and ordered bounds under hypotheses. Rust checks truncation, discontinuities, broken directories, optional-bit mutations, bad lengths and capacity conservation. No implementation equivalence or application meaning is proved.
+See `control` and `ofdm.allocations[].layout`. The verified prefix and expected capacity are separate. A null zero tail means no confirmed closure or inapplicability, whereas zero means exact use. Systematic hashes cover observed prefixes. Word hashes cover original corrected decisions. The test above compares 32 E380 systematic hashes and directory, record, nibble, child and padding data, plus nine E311 MCS 57/92 boundaries. Fixtures are excluded from runtime and use the same samples. Lean checks descriptor uniqueness and ordered bounds under hypotheses. Rust checks truncation, discontinuities, broken directories, optional-bit mutations, bad lengths and capacity conservation.

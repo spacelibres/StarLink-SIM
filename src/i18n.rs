@@ -246,7 +246,7 @@ mod tests {
                     .unwrap()
             })
             .collect::<std::collections::BTreeSet<_>>();
-        assert_eq!(keys.len(), 240);
+        assert_eq!(keys.len(), 243);
         for (i, l) in LANGS.iter().enumerate() {
             assert_eq!(resolve(l.tag), Some(i));
             let catalog = &STRINGS[i];

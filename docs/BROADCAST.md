@@ -39,7 +39,7 @@
 | U09 | 6975 | 384 | 163 + 21 + 170 | 6 | 18 / 11 | 1324 |
 | U10 | 6979 | 384 | 163 + 21 + 175 | 1 | 19 / 9 | 1364 |
 
-28 个广播区共有 16,512 字节。其中目录 816 字节，102 条记录 13,530 字节，零填充 2,166 字节。记录内共有 71,290 位尚未归类。偏移按每条记录的起点归零，左闭右开，字节内低位在先。待归类计数排除了格式标志、重复值和候选切片等已定位字段，不能将差额当成已理解的业务位数。这里只统计 H1 后的广播区。H2 单独见[分配字节核验](BYTE-LAYOUT.md)。
+28 个广播区共有 16,512 字节。其中目录 816 字节，102 条记录 13,530 字节，零填充 2,166 字节。记录内共有 71,290 位尚未归类。偏移按每条记录的起点归零，左闭右开，字节内低位在先。待归类计数排除了格式标志、重复值和候选切片等已定位字段。这里只统计 H1 后的广播区。H2 单独见[分配字节核验](BYTE-LAYOUT.md)。
 
 | 标签<br>Tag | 记录数<br>Records | 待归类位数<br>Unmapped bits | 已验证的关系<br>Observed relation |
 |---|---:|---:|---|
@@ -50,7 +50,17 @@
 
 <a id="slots"></a>
 
-## 参考向量之后的时隙候选
+## 未来波束分配候选
+
+单源和八视图回放共用这一页。若右侧显示 OFDM，按 O 切到广播详情。区域候选下方的 14 格依次对应 i = 0…13。点击该区域或按 B 暂停并展开 14 × 4 位图，按左右键切帧，再按 B 收起。按命令直接打开示例 `starlink-sim --source 250 --time 14 --beam --lang zh-CN --paused`。
+
+![广播详情 / Broadcast details](images/beam.png)
+
+U03 的 F = 6951，W = 0x0C5A，K = 45，J = 6。第 1 组的 0 位为 1，对应 6955。第 1–7 组在文件内找到 6955、6959、6963、6967、6971、6975、6979，七个参考向量均与源帧相同。第 8–10 组仍有置位，但目标已超过录播末端。第 11 组覆盖偏移 44–47，跨越 K，整组排除。灰暗组只展示原位值。薄荷绿色表示参与检查的置位，等号表示后续实收参考坐标相同，不等号表示变化。没有符号表示无配对结果。
+
+切换分析需要同时对照候选时隙、对应帧的实际参考向量与不同参考点的编号。当前位图提供时间索引，参考向量取自每个后续帧的独立字段。用 L 的清零配对作为反例，避免把每个零位读成切出或停发。
+
+### 参考向量之后的字段
 
 ![U03 时隙表 / Slot table](images/slots.png)
 
@@ -84,19 +94,25 @@ U03 · UT 250 MS/s · [数据来源与许可 / Data credit and license](NOTICES.
 
 ## 同步候选复查
 
-`cargo run --locked --release --example window_audit -- target/windows-new.json` 读取固定哈希的 250 MS/s 文件。以 480 MS/s 网格的 38 个名义窗口为基准，将搜索范围从 ±100 扩到 ±400 个网格样点，借用最近已验收帧的频偏。依次试验相关峰、邻帧投影时刻、相关峰重新拟合。最后一个截断窗口未做第三项。28 个原先未通过的窗口三项均未通过接收机检查。原有 10 个正例前两项都通过，重拟合为 9/9。正例允许使用其自身的参数，作用是检查重放一致性。此分析既不能排除其他频偏和波形，也不能将这些窗口直接判为丢帧。结果写入命令指定的新文件。
+`cargo run --locked --release --example window_audit -- target/windows-new.json` 读取固定哈希的 250 MS/s 文件。以 480 MS/s 网格的 38 个名义窗口为基准，将搜索范围从 ±100 扩到 ±400 个网格样点，借用最近已验收帧的频偏。依次试验相关峰、邻帧投影时刻、相关峰重新拟合。最后一个截断窗口未做第三项。28 个原先未通过的窗口三项均未通过检查。原有 10 个正例前两项都通过，重拟合为 9/9。正例允许使用其自身的参数，作用是检查重放一致性。此分析既不能排除其他频偏和波形，也不能将这些窗口直接判为丢帧。结果写入命令指定的新文件。
 
 ## 依据与复现
 
 [论文](https://arxiv.org/abs/2610.29387v2) 和[作者公开代码](https://github.com/yyisahandsomeboy/starlink_phy) 用于物理层背景。广播层使用本地 StarlinkBeacon 的 E100、E101、E137、E141、E151、E157、E158 和 E160。归档测试摘录仅含结构字段及校验摘要。运行时不读这些测试数据。通过 `cargo test --locked --release --test archive broadcast_inventory -- --ignored` 复核各帧的边界、计数、分组和字段。原始归档与当前计算共享采样，不能视为独立采集。
 
-Lean 的 padding_unique 和 unit_key_bound 分别证明给定容量与记录长度时填充长度唯一、60 位单元内的十四位字段位于尾表之前。Rust 另测坏目录、越界、末尾非零、计数和尾表扰动。形式证明没有覆盖整套接收机，也没有证明协议语义。
+Lean 的 padding_unique 和 unit_key_bound 分别证明给定容量与记录长度时填充长度唯一、60 位单元内的十四位字段位于尾表之前。Rust 另测坏目录、越界、末尾非零、计数和尾表扰动。数学证明的范围见科学性说明。
 
 ## English
 
 <a id="slot-checks"></a>
 
-### Slot candidates after the reference vector
+### Future beam allocation candidates
+
+In single-source and eight-view replay, press O if OFDM is visible. Click the region in Broadcast or press B to pause and expand 14 nibbles into 56 bits. Use the arrow keys to step, then B to collapse. Launch with `starlink-sim --source 250 --time 14 --beam --lang en --paused`.
+
+For U03, F = 6951, W = 0x0C5A, K = 45 and J = 6. Group 1 bit 0 points to 6955. Groups 1–7 match 6955, 6959, 6963, 6967, 6971, 6975 and 6979 with unchanged references. Groups 8–10 have set bits beyond the recording. Group 11 spans offsets 44–47 and crosses K. Dim groups show raw bits only. Mint indicates an eligible set bit. The signs = and ≠ compare the observed reference coordinates with the source. No sign means no comparison. The time bitmap and later reference fields are distinct observations. Legacy clear-bit matches show why a zero cannot itself indicate a switch.
+
+### Fields following the reference vector
 
 Press B then Page Down in region 02. In the gold row, +0 is the raw byte after the vector, W is the timing word and i0..13 lists hex digits in candidate time order. In a 163-byte 00 record the vector spans [103,127), followed by byte 127, W at [128,130) and seven bytes at [130,137). For 135 bytes subtract 28 from each offset. Exclude the 156-byte layout. The adjacent byte and table remain exploratory and count as unmapped. The external chart's A has no established mapping to +0.
 
@@ -106,7 +122,7 @@ The [table](#slots) counts source–observation pairs. Repeated targets prevent 
 
 Select region 02 and press B. Page Up and Page Down show the directory, entries, groups and unmapped spans. Left/right change frames. The CLI shortcut above opens UT page 3. Expand region 02 in the offline atlas for the same evidence.
 
-Capacity equals H1 word count times 128 bytes. Legacy uses a 32-byte directory then 00, 08 5D, 02, 01. UT uses 24 bytes then 00, 08 5D, 01. Listed record lengths exclude directory and padding. Both L00 and U10 have complete broadcast areas. Across 28 regions the 16,512 bytes consist of 816 directory bytes, 13,530 bytes in 102 records and 2,166 zero bytes. There are 71,290 unmapped record bits. Offsets reset at each record, intervals are half open, LSB first. Mapped positions include flags, repeats and tentative slices. They do not quantify semantic understanding. See [H2 allocations](BYTE-LAYOUT.md) separately.
+Capacity equals H1 word count times 128 bytes. Legacy uses a 32-byte directory then 00, 08 5D, 02, 01. UT uses 24 bytes then 00, 08 5D, 01. Listed record lengths exclude directory and padding. Both L00 and U10 have complete broadcast areas. Across 28 regions the 16,512 bytes consist of 816 directory bytes, 13,530 bytes in 102 records and 2,166 zero bytes. There are 71,290 unmapped record bits. Offsets reset at each record, intervals are half open, LSB first. Mapped positions include flags, repeats and tentative slices. See [H2 allocations](BYTE-LAYOUT.md) separately.
 
 - 00 covers satellite state, clock, layout selector, four optional entries and reference candidates.
 - 08 5D has length 8 or 16, one or two eight-byte entries and a final zero. Read the initial four bytes little-endian.
@@ -119,4 +135,4 @@ For the first record J = ceil(K/8), with countdown K and three-bit group count J
 
 The window audit above examines 38 nominal UT windows at 480 MS/s, widening ±100 to ±400 samples using the nearest accepted CFO. Peak, neighbor projection and refitted peak did not recover any of the 28 rejected windows. Ten positive controls passed the first two and nine eligible controls passed the third. The truncated final window was excluded from refitting. Reusing own parameters checks replay consistency only. Rejections do not prove losses or exclude other waveforms or offsets.
 
-The archive command above compares counts, boundaries and groups from the listed StarlinkBeacon experiments on shared samples. Fixtures hold structure and digests only. Lean proves padding uniqueness and a 14-bit field bound. Rust tests corrupt directories, limits, nonzero tails, counts and group tables. Protocol semantics remain unproved.
+The archive command above compares counts, boundaries and groups from the listed StarlinkBeacon experiments on shared samples. Fixtures hold structure and digests only. Lean proves padding uniqueness and a 14-bit field bound. Rust tests corrupt directories, limits, nonzero tails, counts and group tables.

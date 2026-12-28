@@ -1,5 +1,11 @@
 # 版本记录 · Changelog
 
+## 0.1.17
+
+在单源和八视图回放中，点击广播详情的区域候选或按 B，展开未来波束分配候选。逐位显示原始值、候选帧号和参考向量比较。界面、图册及文档统一按字段、分组和校验结果描述。
+
+Click the region in Broadcast or press B in single-source or eight-view replay. Inspect the raw bitmap, candidate frame counters and reference comparisons. The interface, atlas and notes focus on fields, grouping and checks.
+
 ## 0.1.16
 
 新增三平台发布包构建和官网入口。v10 索引保存 Code 5 参考向量后的原始字节、计时字和 14 个半字节。图册逐帧核对同时间轴的后续记录。两份录播均无小区切换真值。
@@ -44,15 +50,15 @@ Added independent M28 grouping, two-sided header prediction, broadcast compariso
 
 ## 0.1.9
 
-新增 M28 子段头一致性、跨帧分片和终端归属证据检查。广播候选标签只汇总格式与数量。缓存升级为 v6。
+新增 M28 子段头一致性、跨帧分片和分组键检查。广播候选标签只汇总格式与数量。缓存升级为 v6。
 
-Checked M28 header agreement, fragment links and limits on terminal association. Broadcast candidates retain format and counts. Cache v6.
+Checked M28 header agreement, fragment links and grouping keys. Broadcast candidates retain format and counts. Cache v6.
 
 ## 0.1.8
 
-新增逐帧广播参考点的 H3 中心检验、M28 同帧对照、几何多普勒及短弧灵敏度分析。区分预测值和接收机频偏。
+新增逐帧广播参考点的 H3 中心检验、M28 同帧对照、几何多普勒及短弧灵敏度分析。区分预测值和同步频偏。
 
-Added H3 reference-center checks, M28 comparison, normalized geometric Doppler and short-arc sensitivity. Separated receiver CFO from predictions.
+Added H3 reference-center checks, M28 comparison, normalized geometric Doppler and short-arc sensitivity. Separated synchronization CFO from predictions.
 
 ## 0.1.7
 

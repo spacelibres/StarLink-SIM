@@ -17,13 +17,13 @@
 
 | 区域<br>Region | 可验证的物理含义<br>Physical evidence | 不能据此断言<br>Limits |
 | --- | --- | --- |
-| 黑色导频 | 每时隙 k = −496…−489 和 488…495。接收机使用其中 8 根拟合公共相位及随频率变化的相位斜率 | 导频不属于分配载荷 |
+| 黑色导频 | 每时隙 k = −496…−489 和 488…495。使用其中 8 根拟合公共相位及随频率变化的相位斜率 | 导频不属于分配载荷 |
 | 白色中心空载波 | k = −2、−1、0、1，在模型中未加载 | 不代表实测功率必须为零 |
 | 01 H1 | 两个终止卷积编码块，共 228 个 BPSK 资源。解出后续 MCS 5 数量，定位 H2 | 未确认全部前缀和保留位含义 |
-| 02 M5 | 码字宽 2048，系统位 1024。目录经过 CRC24 核验。首记录含时间、卫星编号候选、地固位置、速度、时钟字段 | 目录 CRC 不验证整段业务内容，地面向量用途未定 |
+| 02 M5 | 码字宽 2048，系统位 1024。目录经过 CRC24 核验。首记录含时间、卫星编号候选、地固位置、速度、时钟字段 | CRC24 覆盖目录，地面向量单列 |
 | 03 H2 | 每个块含 32 位保留信息及 6 个终止输入，经 1/3 卷积编码占 114 资源。头部整体做 CRC8 | 20 位描述符是有证据的工作假设，无法排除所有其他布局 |
-| 04 起的分配 | 按 H2 顺序，以每码字单独取整的宽度定位，显示调制、K/N、码字数及校验。K 为系统位数，N 为发送位数 | 码字通过只说明满足给定校验图。不能从 MCS 指定业务、收件人或应用数据 |
-| REF? | H2 所有分配结束后的候选尾段。L 文件测试固定参考，U 文件测试周期 60 模板 | 有能量，不能归为无信号或确认业务用途 |
+| 04 起的分配 | 按 H2 顺序，以每码字单独取整的宽度定位，显示调制、K/N、码字数及校验。K 为系统位数，N 为发送位数 | 码字通过只说明满足给定校验图。按 MCS 和码字数统计 |
+| REF? | H2 所有分配结束后的候选尾段。L 文件测试固定参考，U 文件测试周期 60 模板 | 统计尾段能量与模板误差 |
 
 载波 k 从 −512 到 +511。排除 16 个导频和 4 个中心空载波后，每时隙有 1004 个非导频资源，编号 q = 0…1003。全帧坐标 r = 1004(s−2)+q，范围 [0,301200)。边界表列出首末点，两端都包含。JSON 的 stop 表示第一个不属于该段的资源。H1 位 5 和 H2 位 5 分别为 0、1，位 8…10 是块数候选 N，位 12…15 是分配条数候选 D。第 16 位起按低位在前读 8 位编号和 12 位码字数。末 8 位为 CRC。第八个编号位与其余零位的具体用途未确认。见[论文第四节](https://arxiv.org/html/2610.29387v2#S4)。
 
@@ -47,7 +47,7 @@ U 文件用 StarlinkBeacon E025/E067 的已知符号模板。末 60 点选择相
 
 v10.json 固定索引含 v10.bin 的 SHA-256。二进制按同一源的 states 顺序存放，最后追加 edge。每条记录按 r 递增连续保存 grid.observed 对小端 float32 I、Q，无填零。L00 在二进制中位于末尾，在图册中排首位。JSON 的 atlas 以 GPS 字符串关联。只有原始 IQ 和索引散列都匹配才使用缓存。
 
-Lean 证明扁平索引单射、每帧容量和减去共同基准时的比较等价。Rust 遍历全部 307200 个时频位置检查非导频正反映射，并与 E174 归档逐帧比较头部。上述验证未证明浮点接收机、时钟物理真值或任何未识别的业务含义。
+Lean 证明扁平索引单射、每帧容量和减去共同基准时的比较等价。Rust 遍历全部 307200 个时频位置检查非导频正反映射，并与 E174 归档逐帧比较头部。
 
 ### M10 与 H2 的独立星座检查
 
@@ -69,12 +69,12 @@ The monitor has 26 tracked frames. L00 extrapolates PSS about 17.56 samples befo
 
 ### Coordinates and evidence
 
-Nominal cadence is 750 Hz. Slots 0 and 1 provide acquisition and channel estimation. The 300 columns are slots 2…301. Each ordinary slot takes 4.4 µs including the cyclic prefix. The guard is about 4.533 µs. Neither prefix nor guard occupies grid cells. Terminal slots retain the observed partition. For k from −512 to 511 exclude pilots −496…−489 and 488…495 plus nulls −2…1. Eight pilots support phase and slope tracking. Nulls can have measured power. For q from 0 to 1003, r = 1004(s−2)+q. Displayed endpoints are inclusive and JSON stop is exclusive.
+Nominal cadence is 750 Hz. Slots 0 and 1 provide acquisition and channel estimation. The 300 columns are slots 2…301. Each ordinary slot takes 4.4 µs including the cyclic prefix. The guard is about 4.533 µs. Neither prefix nor guard occupies grid cells. Final slots retain the observed partition. For k from −512 to 511 exclude pilots −496…−489 and 488…495 plus nulls −2…1. Eight pilots support phase and slope tracking. Nulls can have measured power. For q from 0 to 1003, r = 1004(s−2)+q. Displayed endpoints are inclusive and JSON stop is exclusive.
 
-H1 has two terminated convolutional blocks. M5 uses K/N = 1024/2048. Directory CRC24 and candidate timing, ID, ECEF position and velocity do not authenticate service content. H2 blocks each map 32 bits plus six tail inputs to 114 BPSK resources. Header CRC8 applies to the full header. Bit 5 distinguishes H1/H2. Bits 8…10 and 12…15 give candidate block and entry counts. From bit 16, read 8-bit index and 12-bit count LSB first. The final eight bits are CRC. The layout remains conditional. Round widths per word. A passed check identifies neither service nor recipient. REF? tests a fixed suffix in L and a period-60 template in U.
+H1 has two terminated convolutional blocks. M5 uses K/N = 1024/2048. CRC24 covers the directory. The record lists candidate timing, ID, ECEF position and velocity. H2 blocks each map 32 bits plus six tail inputs to 114 BPSK resources. Header CRC8 applies to the full header. Bit 5 distinguishes H1/H2. Bits 8…10 and 12…15 give candidate block and entry counts. From bit 16, read 8-bit index and 12-bit count LSB first. The final eight bits are CRC. The layout remains conditional. Round widths per word.  REF? tests a fixed suffix in L and a period-60 template in U.
 
 L02 has five M5 words and H2 at [10468,10924). Next are 10 × 1, 28 × 50, 37 × 1 and 68 × 1. M10 begins at (12,884,+384). Its 8192 QPSK symbols carry 16384 coded bits, unlike the BPSK header. See [Liu, Table III](https://arxiv.org/html/2610.29387v2#S6.SS6). The tail begins at r = 296995 or (297,815,+315), leaving 4205 positions. Liu verified cores only for 28/37 and did not determine 68. Full checks and U higher orders rely on later models. The L-to-R mapping above is a pattern comparison, not an identity guarantee. U has no R labels.
 
 All 18 leading BPSK runs match Table I under this mapping. For the independent suffix search after H2, compare a fixed (1+i)/√2 symbol against four- and sixteen-point alphabets at 0° and 45° using cumulative equal-weight log likelihood differences. Scales 0.01/0.02/0.04 match 9/16/15 endpoints. At 0.02, L07 and L08 predictions are late by two and one positions. L02 at 0.01 gives 299192, unlike the paper. The other two give 296995. No scaling was tuned to match the header. In U the last 60 points fit phase and gain, and the preceding 60 are held out. Require phase agreement, improvement ≥0.80 and ≥0.10 over constant. Held-out scores are about 0.965–0.972 on nine bodies. Phase alone cannot resolve whole periods.
 
-The v10 JSON records the binary digest. The binary stores little-endian f32 I/Q pairs in r order, states then edge, without padding. L00 is last in storage and first on screen. Match using GPS strings. Rust tests cover 307200 positions and E174 headers. Lean checks index injectivity, capacity and score ordering under common subtraction. Neither validates physical time or service semantics.
+The v10 JSON records the binary digest. The binary stores little-endian f32 I/Q pairs in r order, states then edge, without padding. L00 is last in storage and first on screen. Match using GPS strings. Rust tests cover 307200 positions and E174 headers. Lean checks index injectivity, capacity and score ordering under common subtraction.

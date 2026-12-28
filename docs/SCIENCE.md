@@ -15,7 +15,7 @@
 | 11.25–26.5 s | CH 01 / 03 / 06 活跃。15.4 s 可对照 CH 06 的 GPS 1347023225.798765512 与 ECEF |
 | 26.5 s 至结尾 | 新记录停止，轮显灰色历史 |
 
-时间界线是根据屏摄画面估计的。仿真以 353.8 + 250k MHz、k = 0…7 标出八路**中频**，不代表实际射频调谐值。频谱、60 秒历史、活跃门限、收帧年龄和本路计数来自显示模型。底栏按视频可辨认的计数快照分段插值，漏读、拒收沿用画面零值，SEQ 用总计数近似。它们不进入 IQ 报告。仿真将同一批已验证的星历、星座点按通道复用并循环取帧，GPS 允许跳变。US 和 UA 为对应两组坐标的显示标签，无通用地理定位或覆盖归属推断。
+时间界线是根据屏摄画面估计的。仿真以 353.8 + 250k MHz、k = 0…7 标出八路**中频**，不代表实际射频调谐值。频谱、60 秒历史、活跃门限、收帧年龄和本路计数来自显示模型。底栏按视频可辨认的计数快照分段插值，漏读、拒收沿用画面零值，SEQ 用总计数近似。它们不进入 IQ 报告。仿真将同一批已验证的星历、星座点按通道复用并循环取帧，GPS 允许跳变。US 和 UA 为对应两组坐标的显示标签。
 
 ## 数据与代码
 
@@ -25,7 +25,7 @@
 | [旧录波来源清单](https://github.com/spacelibres/StarlinkDownlinkAnalysis/blob/main/provenance/legacy_research_import.json) 中的本机 NPY | 92,161,568 字节，小端 complex64，480 MS/s，约 24 ms | 自适应跟踪 17 帧通过。2472，首帧 GPS 1347023225.778764909 |
 | [LeoSOP 31 帧](https://github.com/spacelibres/LeoSOP/blob/37bfbbc11492e9ceb4a20bc0c968c513b244c67b/data/code5/real_frames_2025-02-23.json) | 两个频段的已解码记录 | Rust 回归测试复核 31 帧、110 码字。没有并入上面两条 IQ 时间轴 |
 
-原始 SHA-256 分别为 `c69e82022d45173cdcaf1a5fdc8a2b864e2d61e85ae819af54b16002044adae3` 和 `a218fc9d307b7c0f3acb8263529ab5a690618119604adbcc4847ea87e6272abf`。源码固定 [LeoSOP 0.1.103](https://github.com/spacelibres/LeoSOP/tree/37bfbbc11492e9ceb4a20bc0c968c513b244c67b/src/receiver) Rust 接收机版本。参考 [StarlinkDownlinkAnalysis 证据表](https://github.com/spacelibres/StarlinkDownlinkAnalysis/blob/main/docs/DECODE_MAP.md) 的控制记录边界和 [misaka666 的 PDU 研究](https://github.com/misaka666/Starlink-Downlink-Analysis)。离线处理广播状态及物理层纠错。未实现通用接收机，未验证未知录波。
+原始 SHA-256 分别为 `c69e82022d45173cdcaf1a5fdc8a2b864e2d61e85ae819af54b16002044adae3` 和 `a218fc9d307b7c0f3acb8263529ab5a690618119604adbcc4847ea87e6272abf`。源码固定 [LeoSOP 0.1.103](https://github.com/spacelibres/LeoSOP/tree/37bfbbc11492e9ceb4a20bc0c968c513b244c67b/src/receiver) Rust 解析版本。参考 [StarlinkDownlinkAnalysis 证据表](https://github.com/spacelibres/StarlinkDownlinkAnalysis/blob/main/docs/DECODE_MAP.md) 的控制记录边界和 [misaka666 的 PDU 研究](https://github.com/misaka666/Starlink-Downlink-Analysis)。离线处理广播状态及物理层纠错。
 
 250 MS/s 以 480 MHz 处理网格上的 240000 + 640001.6k 为中心，搜索半径 100，粗频偏约 −171.1 kHz，相关阈值 0.34、精搜 0.55。480 MS/s 跟踪采用已知起点 639992 和初始频偏约 45.17 kHz。频偏包含本振和传播效应。两者均校验 H1/H2、MCS-5 码字和目录，再解析状态。散点取均衡后的首个 MCS-5 码字前 256 个复数值。波束候选在 135、156、163 字节三种布局中检验地心半径与 WGS84 椭球高，只有唯一满足 6350–6390 km 且绝对高度小于 100 m 的向量才显示。该筛选提供几何合理性，不能证明字段语义。候选分别约为 (30.281491, −97.623993) 与 (50.292173, 35.857573)。
 
@@ -42,7 +42,7 @@ IQ 模式以 N = 2048 的不重叠矩形窗执行复 FFT，零频居中，横轴
 
 ## 数学与软件验证
 
-Lean 4.7.0，Mathlib 固定到 [a45ae63](https://github.com/leanprover-community/mathlib4/tree/a45ae63747140c1b2cbad9d46f518015c047047a)。Downlink.lean 含 35 条定理或引理，涵盖单位复旋转、FFT 蝶形、给定列正交条件下的能量恒等式、条件频谱归一化、频率间隔、八路边界、采样时标、时长、峰值上界、高度门限、资源区间、时钟单位换算和频带功率求和。另证资源编号单射、帧格容量和减去共同基准不改变评分次序，并核对时隙索引唯一性和边界、记录算术与 S 波段时频边界。未证明具体 FFT 实现的正交性、浮点舍入、接收机实现或广播内容真值。Rust 另测复单音、Parseval、原始录波、归档记录、时间轴、交互和版本。未验证实时接收能力或定位精度。
+Lean 4.7.0，Mathlib 固定到 [a45ae63](https://github.com/leanprover-community/mathlib4/tree/a45ae63747140c1b2cbad9d46f518015c047047a)。Downlink.lean 含 35 条定理或引理，涵盖单位复旋转、FFT 蝶形、给定列正交条件下的能量恒等式、条件频谱归一化、频率间隔、八路边界、采样时标、时长、峰值上界、高度门限、资源区间、时钟单位换算和频带功率求和。另证资源编号单射、帧格容量和减去共同基准不改变评分次序，并核对时隙索引唯一性和边界、记录算术与 S 波段时频边界。未证明具体 FFT 实现的正交性、浮点舍入。Rust 另测复单音、Parseval、原始录波、归档记录、时间轴、交互和版本。
 
 VI 图标采用 [spacelibres/vi 原始 SVG](https://github.com/spacelibres/vi/blob/b9d766e3eb4dd8cef87d97f5792703ecab24a2b2/01-logos/icon-primary.svg)，Git blob e302e88cbe6e043b7bc0f1d7a369cebd645c1199。Aurora Jump 深色轨道与星球色。深色屏幕与通道色按参考界面适配。
 
@@ -56,9 +56,9 @@ The transition times are approximate. Channels 05 and 08 are active until 9.7 s.
 
 ### Input and estimator audit
 
-The source table and the two SHA-256 digests above are in UT, Legacy order. UT has 50,000,000 bytes of little-endian interleaved signed 16-bit I/Q at 250 MS/s (50 ms), matching Qin exemplar250-257.bin. Nine of 37 search windows passed, beginning at GPS 1421546979.258466222, candidate ID 31848. The archived 92,161,568-byte little-endian complex64 NPY at 480 MS/s spans about 24 ms. Tracking yielded 17 frames, first GPS 1347023225.778764909, candidate ID 2472. The separate LeoSOP regression corpus has 31 frames and 110 words. It adds no IQ time to either source. The linked receiver revision and metadata identify the exact inputs. These results do not establish operation on arbitrary files.
+The source table and the two SHA-256 digests above are in UT, Legacy order. UT has 50,000,000 bytes of little-endian interleaved signed 16-bit I/Q at 250 MS/s (50 ms), matching Qin exemplar250-257.bin. Nine of 37 search windows passed, beginning at GPS 1421546979.258466222, candidate ID 31848. The archived 92,161,568-byte little-endian complex64 NPY at 480 MS/s spans about 24 ms. Tracking yielded 17 frames, first GPS 1347023225.778764909, candidate ID 2472. The separate LeoSOP regression corpus has 31 frames and 110 words. It adds no IQ time to either source. The linked code revision and metadata identify the exact inputs. These results do not establish operation on arbitrary files.
 
-UT acquisition uses a 480 MHz processing grid, center 240000 + 640001.6k, radius 100, initial offset about −171.1 kHz and thresholds 0.34 and 0.55. Legacy starts at 639992 and about +45.17 kHz. CFO includes oscillator and propagation terms. Both paths check the two headers, MCS 5 words and directory before reading state. Control scatter uses the first 256 equalized samples of word one. Among 135, 156 and 163-byte layouts, only a unique vector at radius 6350–6390 km and absolute WGS84 height below 100 m qualifies. The two coordinate pairs above satisfy this geometry. Their service meaning remains unknown.
+UT acquisition uses a 480 MHz processing grid, center 240000 + 640001.6k, radius 100, initial offset about −171.1 kHz and thresholds 0.34 and 0.55. Legacy starts at 639992 and about +45.17 kHz. CFO includes oscillator and propagation terms. Both paths check the two headers, MCS 5 words and directory before reading state. Control scatter uses the first 256 equalized samples of word one. Among 135, 156 and 163-byte layouts, only a unique vector at radius 6350–6390 km and absolute WGS84 height below 100 m qualifies. The two coordinate pairs above satisfy this geometry.
 
 ### Spectrum, time and limits
 
@@ -66,4 +66,4 @@ For the centered complex FFT, N = 2048, disjoint rectangular windows give 6103 a
 
 The references above separate the 2048-point display FFT from the 1024-carrier protocol grid, distinguish clocks and frame periods, and document the UT supplement and its terms. GPS digits do not imply absolute timing accuracy. Literature and code coverage is selective. The VI icon matches the linked original and uses Aurora Jump dark colors.
 
-Lean 4.7.0 and Mathlib at the pinned revision check **35 theorems or lemmas** in `formal/Downlink.lean`. These include conditional energy identities, index and range bounds, timing units, power sums, slot uniqueness and bounds, record arithmetic and S-band interval and channel identities. The assumptions do not prove the FFT implementation, floating-point accuracy, receiver correctness, actual broadcast semantics, real-time operation or positioning accuracy. Rust tests exercise tones, Parseval consistency, fixed captures, archives, interaction, timing and version history.
+Lean 4.7.0 and Mathlib at the pinned revision check **35 theorems or lemmas** in `formal/Downlink.lean`. These include conditional energy identities, index and range bounds, timing units, power sums, slot uniqueness and bounds, record arithmetic and S-band interval and channel identities. Floating-point rounding is outside these proofs. Rust tests exercise tones, Parseval consistency, fixed captures, archives, interaction, timing and version history.

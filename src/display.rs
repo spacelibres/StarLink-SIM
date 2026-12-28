@@ -137,6 +137,7 @@ pub fn spectrum(
     }
 }
 pub struct Row<'a> {
+    capture: Option<&'a Capture>,
     pub label: String,
     pub sub: String,
     pub color: Ink,
@@ -160,6 +161,7 @@ pub fn rows<'a>(
                 let f = c.at(t).checked_sub(1).map(|j| &c.frames[j]);
                 let history = r.0[i % 2].history(c, c.index(t));
                 Row {
+                    capture: Some(c),
                     label: format!("CH {:02}", i + 1),
                     sub: format!("{} M", c.profile.spec().3),
                     color: CH[i],
@@ -183,6 +185,7 @@ pub fn rows<'a>(
                 let span = (c.profile.spec().3 * 1000. / N as f64).round() as usize;
                 let history = c.power[(end + 1).saturating_sub(span)..=end].to_vec();
                 Row {
+                    capture: Some(c),
                     label: format!("F {:02}", i + 1),
                     sub: format!("{:.3}", f.time_ms),
                     color: CH[i % 8],
@@ -215,6 +218,7 @@ pub fn rows<'a>(
                 })
                 .collect();
             Row {
+                capture: None,
                 label: format!("CH {:02}", i + 1),
                 sub: format!("{:.1}", 353.8 + 250. * i as f64),
                 color: CH[i],
@@ -413,6 +417,7 @@ pub fn detail(
     pinned: Option<bool>,
     t: f64,
     allocation: Option<usize>,
+    beam: bool,
 ) {
     d.block(1344., 76., 560., 933., PANEL);
     let x = 1362.;
@@ -468,7 +473,15 @@ pub fn detail(
         }
         return;
     }
-    for y in [146., 487., 658., 905.] {
+    if beam {
+        if let Some((frame, capture)) = f.zip(r.and_then(|row| row.capture)) {
+            beam_table(d, frame, capture);
+        } else {
+            d.mid(1624., 520., 23., DIM, d.tr("No complete frame"));
+        }
+        return;
+    }
+    for y in [146., 487., 658.] {
         d.line(x, y, 1886., y, 1.35, GRID);
     }
     d.num(x, 173., 23., FG, "MCS 5   /   BPSK");
@@ -545,8 +558,72 @@ pub fn detail(
         Some([a, b]) if (a - 50.292173).abs() < 0.00001 && (b - 35.857573).abs() < 0.00001 => "UA",
         _ => "--",
     };
+    if raw {
+        d.num(x + 330., 846., 21., FG, region);
+        d.num(x + 434., 846., 20., MINT, "[B] +");
+        d.line(x, 866., 1886., 866., 1., GRID);
+        d.txt(
+            x,
+            889.,
+            21.,
+            MINT,
+            d.tr("Future beam allocation candidates"),
+        );
+        if let Some(frame) = f {
+            let t = &frame.ofdm.clock;
+            if let Some(a) = &t.after_ground {
+                d.num(
+                    x,
+                    921.,
+                    20.,
+                    FG,
+                    format!(
+                        "F {}   +0 {:02X}   W {:04X}   K {}  J {}",
+                        t.counter,
+                        a.adjacent_byte,
+                        a.timing_word,
+                        t.countdown.unwrap_or_default(),
+                        t.groups.unwrap_or_default()
+                    ),
+                );
+                for (i, n) in a.slot_nibbles.iter().enumerate() {
+                    let at = x + i as f32 * 37.5;
+                    let active = a.candidate(i * 4).is_some();
+                    d.block(
+                        at,
+                        940.,
+                        34.,
+                        30.,
+                        if active && *n != 0 { GRID } else { PLOT },
+                    );
+                    d.mid(
+                        at + 17.,
+                        955.,
+                        20.,
+                        if active { MINT } else { DIM },
+                        format!("{n:X}"),
+                    );
+                }
+                let first = (4..56).find(|&delta| a.candidate(delta) == Some(true));
+                let next = first.map_or("—".to_string(), |v| {
+                    format!("F+{v} → {}", t.counter + v as u64)
+                });
+                d.num(
+                    x,
+                    989.,
+                    18.,
+                    GOLD,
+                    format!("i 0…13   {next}    F % 57 = {}", t.counter % 57),
+                );
+                return;
+            }
+        }
+        d.mid(1624., 949., 20., DIM, d.tr("No sample"));
+        return;
+    }
+    d.line(x, 905., 1886., 905., 1.35, GRID);
     d.num(x, 876., 23., FG, region);
-    if !raw {
+    {
         // Approximate visible receiver throughput, not a decoded frame sequence.
         let seq = scene::counters(t)[2];
         let count = r.filter(|r| r.f.is_some()).map(|r| {
@@ -564,24 +641,6 @@ pub fn detail(
         d.num(1748., 936., 21., value, r.map_or("", |r| r.age.as_str()));
         d.num(x, 977., 22., DIM, "SEQ");
         d.num(x + 63., 977., 22., FG, format!("~{seq}"));
-    } else {
-        d.txt(x, 936., 21., DIM, d.tr("Sample time"));
-        d.num(
-            1524.,
-            936.,
-            22.,
-            FG,
-            f.map_or("--".into(), |s| format!("{:.6} ms", s.time_ms)),
-        );
-        d.num(1748., 936., 21., value, r.map_or("", |r| r.age.as_str()));
-        d.num(x, 977., 22., DIM, "CFO");
-        d.num(
-            x + 63.,
-            977.,
-            22.,
-            FG,
-            f.map_or("--".into(), |s| format!("{:+.1} Hz", s.cfo_hz)),
-        );
     }
     d.num(1662., 977., 22., DIM, "CW");
     d.num(
@@ -591,6 +650,126 @@ pub fn detail(
         FG,
         f.map_or("--".into(), |s| s.cw.to_string()),
     );
+}
+
+fn beam_table(d: &Canvas, f: &Frame, c: &Capture) {
+    let x = 1362.;
+    let t = &f.ofdm.clock;
+    d.txt(
+        x,
+        169.,
+        23.,
+        MINT,
+        d.tr("Future beam allocation candidates"),
+    );
+    let Some(a) = &t.after_ground else {
+        d.mid(1624., 520., 22., DIM, d.tr("No sample"));
+        return;
+    };
+    d.num(
+        x,
+        207.,
+        21.,
+        FG,
+        format!(
+            "F {}    +0 {:02X}    W {:04X}    K {}  J {}",
+            t.counter,
+            a.adjacent_byte,
+            a.timing_word,
+            t.countdown.unwrap_or_default(),
+            t.groups.unwrap_or_default()
+        ),
+    );
+    d.num(
+        x,
+        239.,
+        20.,
+        DIM,
+        format!(
+            "F % 53 = {}   F % 57 = {}   ID {}",
+            t.counter % 53,
+            t.counter % 57,
+            f.id
+        ),
+    );
+    d.block(x, 263., 524., 34., PLOT);
+    d.num(
+        x + 8.,
+        280.,
+        19.,
+        FG,
+        " i    hex    F+4i      +0    +1    +2    +3",
+    );
+    for (i, &n) in a.slot_nibbles.iter().enumerate() {
+        let y = 319. + i as f32 * 36.;
+        let base = t.counter + 4 * i as u64;
+        let available = a.candidate(i * 4).is_some();
+        d.num(
+            x + 8.,
+            y,
+            20.,
+            if available { FG } else { DIM },
+            format!("{i:02}     {n:X}    {base:5}"),
+        );
+        for bit in 0..4 {
+            let delta = 4 * i + bit;
+            let on = (n >> bit) & 1;
+            let at = x + 248. + bit as f32 * 69.;
+            let obs = c.atlas().find(|next| {
+                next.ofdm.clock.counter == base + bit as u64 && f.slot_match(next).is_some()
+            });
+            let fill = if !available {
+                PLOT
+            } else if on == 1 {
+                PRIMARY
+            } else {
+                GRID
+            };
+            d.block(at, y - 15., 63., 30., fill);
+            let mark = match obs.and_then(|next| next.ground.zip(f.ground)) {
+                Some((p, q)) if p == q => "=",
+                Some(_) => "≠",
+                None => "",
+            };
+            let col = match a.candidate(delta) {
+                Some(true) => BG,
+                Some(false) => FG,
+                None => DIM,
+            };
+            d.mid(at + 31., y, 19., col, format!("{on} {mark}"));
+        }
+    }
+    d.line(x, 819., 1886., 819., 1., GRID);
+    d.txt(
+        x,
+        842.,
+        19.,
+        MINT,
+        d.tr("Mint = candidate. Dim = outside test."),
+    );
+    d.txt(
+        x,
+        874.,
+        19.,
+        FG,
+        d.tr("Observed reference   = same   ≠ changed"),
+    );
+    d.txt(x, 909., 18., DIM, d.tr("Sample time"));
+    d.num(
+        x + 205.,
+        909.,
+        18.,
+        FG,
+        format!("{:.4} ms  CW {}", f.time_ms, f.cw),
+    );
+    d.num(
+        x,
+        942.,
+        19.,
+        DIM,
+        format!("CFO {:+.1} Hz   ΔF = 4i + d", f.cfo_hz),
+    );
+    d.num(x, 980., 21., MINT, "[B]  −     ←  F  →      [O]  OFDM");
 }
 
 fn physical(d: &Canvas, f: &Frame, index: usize, col: Ink) {
@@ -683,5 +862,5 @@ fn physical(d: &Canvas, f: &Frame, index: usize, col: Ink) {
             clk.correction_ticks_540mhz, phy.unassigned
         ),
     );
-    d.txt(x, 983., 19., GOLD, d.tr("FEC checks codewords only"));
+    d.txt(x, 983., 19., GOLD, d.tr("FEC per codeword"));
 }

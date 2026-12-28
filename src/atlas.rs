@@ -152,13 +152,7 @@ fn geometry(d: &Canvas, frames: &[&Frame], index: usize, rf: Option<f64>) {
     ) {
         d.num(x, 314., 21., FG, format!("H3  {cell}   R{lo}…{hi}"));
     }
-    d.txt(
-        x,
-        351.,
-        18.,
-        DIM,
-        d.tr("Coarsest match. M28 serving cell unknown."),
-    );
+    d.txt(x, 351., 18., DIM, d.tr("Coarsest H3 center match"));
     d.line(x, 381., 1884., 381., 1., GRID);
     d.num(
         x,
@@ -233,26 +227,14 @@ fn geometry(d: &Canvas, frames: &[&Frame], index: usize, rf: Option<f64>) {
         format!("Δ {:.3} Hz/GHz    {:.3} ms", hi - lo, duration),
     );
     d.num(x + 425., 747., 17., GOLD, "● M28");
-    d.txt(
-        x,
-        812.,
-        19.,
-        DIM,
-        d.tr("Receiver CFO · includes oscillator errors"),
-    );
+    d.txt(x, 812., 19., DIM, d.tr("CFO from synchronization"));
     if let Some(cfo) = m.receiver_cfo_hz {
         d.num(x, 852., 25., FG, format!("{cfo:+.3} Hz"))
     } else {
         d.txt(x, 852., 19., GOLD, d.tr("Inherited from prior frame"))
     }
     d.line(x, 892., 1884., 892., 1., GRID);
-    d.txt(
-        x,
-        931.,
-        20.,
-        GOLD,
-        d.tr("Short single-satellite arc. No reliable fix."),
-    );
+    d.txt(x, 931., 20., GOLD, d.tr("Code 5 reference · h = 0 m"));
     d.txt(
         x,
         978.,
@@ -389,7 +371,7 @@ fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
                 FG,
                 d.tr("First record gives time, position, velocity, ID."),
             );
-            line(6, GOLD, d.tr("Ground vector purpose is unconfirmed."));
+            line(6, GOLD, d.tr("Reference vector · ECEF"));
         }
         Kind::Allocation(j) => {
             let a = &p.allocations[j];
@@ -437,7 +419,7 @@ fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
                 },
             );
             line(5, DIM, d.tr("FEC counts passed / tested words."));
-            line(6, GOLD, d.tr("FEC cannot identify service or recipient."));
+            line(6, GOLD, d.tr("FEC · checked codewords"));
         }
         Kind::Suffix => {
             if let Some(t) = &g.periodic {
@@ -460,7 +442,7 @@ fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
                 num(4, format!("RMS {:.4}     H2 end {}", v, g.descriptor_end))
             }
             line(5, FG, d.tr("The last H2 allocation ends before this."));
-            line(6, GOLD, d.tr("Purpose and idle status remain unknown."));
+            line(6, GOLD, d.tr("Suffix · observed resources"));
         }
     }
     d.line(x, 870., 1884., 870., 1., GRID);
@@ -573,7 +555,7 @@ fn show_broadcast(
                 if let Some(count) = r.distinct_sid_candidates {
                     info.push((
                         GOLD,
-                        format!("SID × {count}   /   {}", d.tr("Candidate labels only")),
+                        format!("SID × {count}   /   {}", d.tr("12-bit field")),
                     ))
                 }
                 unit_caption = format!(
@@ -841,13 +823,7 @@ fn segment_columns(d: &Canvas, f: &Frame, m: &starlink_sim::m28::Evidence, pages
         DIM,
         d.tr("Only positional changes are shown."),
     );
-    d.txt(
-        x,
-        908.,
-        18.,
-        GOLD,
-        d.tr("The format and service remain unknown."),
-    );
+    d.txt(x, 908., 18., GOLD, d.tr("Offsets from the segment start"));
     pager(d, 4, pages)
 }
 fn fragment_lengths(d: &Canvas, f: &Frame, m: &starlink_sim::m28::Evidence, pages: usize) {
@@ -1101,13 +1077,7 @@ fn m28_analysis(
             FG,
             format!("E414    13 bit    {shared} / 4     ·    Code 5"),
         );
-        d.txt(
-            x,
-            881.,
-            18.,
-            GOLD,
-            d.tr("C and T do not establish a device count."),
-        );
+        d.txt(x, 881., 18., GOLD, d.tr("C and T are independent fields."));
         d.txt(
             x,
             922.,
@@ -1185,7 +1155,7 @@ fn m28_page(d: &Canvas, f: &Frame, ev: &starlink_sim::m28::Evidence, pages: usiz
     let x = 1356.;
     d.block(1336., 144., 568., 873., PANEL);
     d.block(x, 162., 7., 30., MINT);
-    d.txt(x + 20., 177., 25., FG, d.tr("M28   /   Terminal evidence"));
+    d.txt(x + 20., 177., 25., FG, d.tr("M28   /   Header groups"));
     d.num(
         x,
         229.,
@@ -1193,7 +1163,7 @@ fn m28_page(d: &Canvas, f: &Frame, ev: &starlink_sim::m28::Evidence, pages: usiz
         DIM,
         format!("F {}     GPS {}", f.ofdm.clock.counter, f.gps),
     );
-    d.txt(x, 282., 25., GOLD, d.tr("Terminal ID and count unknown"));
+    d.txt(x, 282., 25., GOLD, d.tr("Grouped by first appearance"));
     d.txt(
         x,
         328.,
@@ -1266,13 +1236,7 @@ fn m28_page(d: &Canvas, f: &Frame, ev: &starlink_sim::m28::Evidence, pages: usiz
         DIM,
         d.tr("2/2 means both sides predict the 20 B header."),
     );
-    d.txt(
-        x,
-        908.,
-        19.,
-        GOLD,
-        d.tr("Sequence continuity cannot identify a user."),
-    );
+    d.txt(x, 908., 19., GOLD, d.tr("Sequence continuity by group"));
     pager(d, 2, pages);
 }
 fn show_records(
@@ -1484,13 +1448,7 @@ fn show_records(
             d.tr("Zero-based offsets. + header bytes, # child.")
         },
     );
-    d.txt(
-        x,
-        930.,
-        18.,
-        GOLD,
-        d.tr("Service semantics remain unknown."),
-    );
+    d.txt(x, 930., 18., GOLD, d.tr("Spans exclude the stop offset."));
     pager(d, *page, pages)
 }
 

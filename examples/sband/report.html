@@ -57,7 +57,7 @@ li{margin:8px 0}footer{font-size:13px;padding-top:14px}a{color:var(--mint)}.wrap
 <div class="two">
 <section class="box"><h2>频移方向与阈值复核 · Drift checks</h2><div class="wrap"><table><thead><tr><th>阈值<br>Threshold</th><th>起点偏移<br>Offset</th><th>通过 / 下降<br>Fits / falling</th><th>斜率中位 Hz/s<br>Median slope</th></tr></thead><tbody id="ctl"></tbody></table></div><p class="hint">每 30 条记录拟合一次，主分析为 14 dB、偏移 0。不同检验复用了同一批数据，不能相加。结果只描述持续且平滑的主峰，不等于卫星数量或全体过境速度。</p><p class="hint" lang="en">Fit 30 records per window. The main test uses 14 dB and zero offset. Tests overlap. Only smooth peaks qualify. Counts are not numbers of satellites.</p></section>
 <section class="box"><h2>读数与边界 · Measurements</h2>
-<p class="hint">共检出 <b id="peaks"></b> 个局部峰，其中 <b id="band"></b> 落在 2067.450–2067.550 MHz。接收机调谐中心为 2067.600 MHz。</p>
+<p class="hint">共检出 <b id="peaks"></b> 个局部峰，其中 <b id="band"></b> 落在 2067.450–2067.550 MHz。调谐中心为 2067.600 MHz。</p>
 <p class="hint">单谱峰值比最高为 <b>@DBMAX@ dB</b>，出现在 <code>@MAXTIME@</code>，频率约 @MAXF@ MHz。逐文件平均谱的最大比值为 <b>@DBFILE@ dB</b>，文件始于 <code>@FILETIME@</code>。</p><p class="hint">这两种统计的时间尺度不同。读数未经绝对校准，不能直接换算发射功率。</p><p class="hint" lang="en">The fraction above refers to 2067.450–2067.550 MHz. Tuning center 2067.600 MHz. The first maximum is for one spectrum and the second for an average within a file. Neither is absolute transmit power.</p>
 </section></div>
 <section class="box"><h2>时间覆盖与完整性 · Coverage</h2>

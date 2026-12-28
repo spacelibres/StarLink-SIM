@@ -118,10 +118,7 @@ fn broadcast_table(
             Detail::Unknown => s.push_str("仅确认目录边界。"),
         }
         if let Some(n) = r.distinct_sid_candidates {
-            write!(
-                s,
-                "<p>独立对照中有 {n} 种 12 位候选标签。未证实与任何终端或 M28 的对应关系。</p>"
-            )?
+            write!(s, "<p>独立对照中有 {n} 种 12 位候选标签。按本帧去重。</p>")?
         }
         write!(
             s,
@@ -205,7 +202,7 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
                 m.compatible_h3_centers.len() - 1
             )?;
         }
-        s.push_str("　未确认服务小区。接收频偏含本振等误差，无法据此可靠定位终端。</p><p lang='en'>The H3 match does not confirm a serving cell. CFO includes oscillator error. No terminal position follows.</p>");
+        s.push_str("　频偏含本振等误差。</p><p lang='en'>CFO includes oscillator error.</p>");
     }
     if f.time_ms < 0. {
         s.push_str("<strong>PSS 开头缺样，起点为外推值。SSS 和帧体完整。</strong><p lang='en'>PSS start extrapolated. SSS and body complete.</p>")
@@ -335,7 +332,7 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
                     28 | 37 => "论文仅验证核心码。",
                     68 => "论文中编码未决。",
                     57.. => "扩展模型。",
-                    _ => "业务含义未确认。",
+                    _ => "其余位段。",
                 };
                 (
                     if a.checks.is_empty() {
@@ -385,7 +382,7 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
             r.stop - r.start
         )?;
     }
-    s.push_str("</table></div><h3>系统字节结构 / Systematic bytes</h3><p>偏移从每个区的 0 开始，右端不计入。# 为子段，记录标签的业务含义待证。展开各区查看边界。</p><p lang='en'>Expand a region for header and child spans. Offsets are local. A child belongs to its parent. Record tags have no confirmed service interpretation.</p>");
+    s.push_str("</table></div><h3>系统字节结构 / Systematic bytes</h3><p>偏移从每个区的 0 开始，右端不计入。# 为子段。展开各区查看边界。</p><p lang='en'>Expand a region for header and child spans. Offsets are local. A child belongs to its parent. </p>");
     for (index, region) in g.regions.iter().enumerate() {
         let l = match region.kind {
             Kind::Control => &f.control,
@@ -496,7 +493,7 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
                 if let Some(test) = &block.aligned {
                     write!(
                         s,
-                        "<h3>同位置字节对照 / Aligned bytes · B8 @ {}</h3><p>等长完整子段 {} × {} B。20 字节头内变化偏移 {:?}，忽略序号 [6,8) 后第一个变化位置为 {}。偏移从 0 开始。</p><p>头后固定位置 {} / {}，共同零尾 {} B，188 B 同步检查通过 {} / {} 段。只报告同一记录内的变化，尚不能确定业务封装。</p><p lang='en'>Within a record, compare equal-length segments. Skip the sequence at [6,8) for the first difference. Constant columns and 188-byte sync tests do not identify an application.</p>",
+                        "<h3>同位置字节对照 / Aligned bytes · B8 @ {}</h3><p>等长完整子段 {} × {} B。20 字节头内变化偏移 {:?}，忽略序号 [6,8) 后第一个变化位置为 {}。偏移从 0 开始。</p><p>头后固定位置 {} / {}，共同零尾 {} B，188 B 同步检查通过 {} / {} 段。只报告同一记录内的变化。</p><p lang='en'>Within a record, compare equal-length segments. Skip the sequence at [6,8) for the first difference. Compare constant columns and 188-byte sync tests.</p>",
                         block.offset,
                         test.whole,
                         test.width,
@@ -567,7 +564,7 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
                 }
             }
             s.push_str("</table></div>");
-            s.push_str("<h3>M28 终端归属核查 / Attribution check</h3><p><strong>终端编号与终端数量未知。</strong> C 序号按本文件首次观测排序，只比较 M28 子段头的一组字段。相同模式可以跨帧重复，无法确定对应多少用户。首尾分片单列，不计入完整子段。</p><p lang='en'>C compares local header fields only. Repeated patterns do not identify terminals. Edge fragments are separate.</p><div class='wrap'><table><tr><th>偏移 B<br>Offset B</th><th>本地类别<br>Local class</th><th>完整子段<br>Whole segments</th><th>头匹配<br>Header hits</th><th>序号加一<br>Counter +1</th><th>首片 / 尾片<br>First / last fragment</th></tr>");
+            s.push_str("<h3>M28 子段头分组 / Header groups</h3><p>C 序号按本文件首次观测排序，只比较 M28 子段头的一组字段。相同模式可以跨帧重复。首尾分片单列，不计入完整子段。</p><p lang='en'>C compares local header fields only. Patterns may repeat. Edge fragments are separate.</p><div class='wrap'><table><tr><th>偏移 B<br>Offset B</th><th>本地类别<br>Local class</th><th>完整子段<br>Whole segments</th><th>头匹配<br>Header hits</th><th>序号加一<br>Counter +1</th><th>首片 / 尾片<br>First / last fragment</th></tr>");
             for item in &a.blocks {
                 let whole = item.segments.saturating_sub(
                     usize::from(item.partial_start) + usize::from(item.partial_end),
@@ -698,7 +695,7 @@ fn history(out: &mut String, cs: &[Capture]) -> Result<()> {
     let l = &h.legacy;
     write!(
         out,
-        "<section id='m28'><h2>M28 区域分析 / Allocation analysis</h2><p>西电 480 MS/s 实测　{} 个完整子段，{} 次跨帧分片通过双侧头部核对。C 是五字节分组键，T 是双字节标签。两组均按首次出现独立编号。<strong>设备数量及终端对应关系未知。</strong></p><p lang='en'>C and T group five-byte keys and two-byte tags independently by first appearance. Counts are whole segments and verified two-sided joins. Device counts and identities are unknown.</p>",
+        "<section id='m28'><h2>M28 区域分析 / Allocation analysis</h2><p>西电 480 MS/s 实测　{} 个完整子段，{} 次跨帧分片通过双侧头部核对。C 是五字节分组键，T 是双字节标签。两组均按首次出现独立编号。</p><p lang='en'>C and T group five-byte keys and two-byte tags independently by first appearance. Counts are whole segments and verified two-sided joins. </p>",
         l.whole, l.bilateral
     )?;
     width_audit(out, cs)?;
@@ -771,7 +768,7 @@ fn history(out: &mut String, cs: &[Capture]) -> Result<()> {
     Ok(())
 }
 fn slot_audit(out: &mut String, c: &Capture) -> std::fmt::Result {
-    out.push_str("<details><summary>Code 5 · 参考点后的时隙候选 / Slot candidates after the reference</summary>
+    out.push_str("<details><summary>Code 5 · 未来波束分配候选 / Future beam allocation candidates</summary>
     <p>+0 是紧邻参考向量的原始字节。W 为小端计时字。每个十六进制数字代表一组，低半字节在先。只列同星、同时间锚、到达差在 0.05 帧内的后续实收帧。1 和 0 分列置位和清零，空列不代表静默。两种取余仅用于比较，不能推出小区编号或切换。</p>
     <p lang='en'>+0 is the byte following the reference vector. W is little endian. Each hex digit is a group, low nibble first. For complete future groups before the countdown boundary, columns 1 and 0 link to later observations on the same satellite and time anchor within 0.05 frame of the expected lag. Missing observations do not imply silence. The remainders are diagnostic. Cell IDs and handovers are unverified.</p>
     <div class='wrap'><table><tr><th>帧 / Frame</th><th>F</th><th>F mod 53</th><th>F mod 57</th><th>+0 hex</th><th>W hex</th><th>K</th><th>J</th><th>i = 0 … 13</th><th>1</th><th>0</th></tr>");
@@ -830,7 +827,7 @@ pub fn export(path: &Path, cs: &[Capture]) -> Result<()> {
         "<h1>StarLink-SIM · OFDM 逐帧图册 / OFDM frame atlas</h1><code>v{}</code></header>",
         env!("CARGO_PKG_VERSION")
     )?;
-    out.push_str("<p>按文件采样时间排列。L 与 U 是文件内编号。按帧头与分配模式，L00–06 对应论文 R00–06，L07 对应 R16，L08–14 对应 R07–13，L15 对应 R17，L16–17 对应 R14–15。相同布局不能单独证明帧身份。横轴为时隙 s，纵轴为子载波 k。黑色为导频，白色为中心空载波，灰色为未采到 / Unobserved的资源。q 只数非导频载波。图中数字、星座与表格逐区对应。</p><p>每帧仅用 H1 的 228 个资源统一归一化。I 水平向右，Q 竖直向上。N 是预测资源数，n 是星座抽取点数。FEC 给出通过数与实际检查数，未采到 / Unobserved的码字不参与检查。零综合征不能确认业务语义。<a href='https://arxiv.org/html/2610.29387v2#A1'>Liu 等，附录 A</a></p><p lang='en'>L and U use file order. L00–06 correspond to R00–06, L07 to R16, L08–14 to R07–13, L15 to R17 and L16–17 to R14–15 by pattern only. Horizontal slots, vertical carriers. Black pilots, white DC nulls, gray unobserved. Each frame uses one gain from 228 H1 samples. I points right and Q up. N is predicted size, n is plotted count. FEC counts passed/tested words and cannot establish application meaning.</p>");
+    out.push_str("<p>按文件采样时间排列。L 与 U 是文件内编号。按帧头与分配模式，L00–06 对应论文 R00–06，L07 对应 R16，L08–14 对应 R07–13，L15 对应 R17，L16–17 对应 R14–15。相同布局不能单独证明帧身份。横轴为时隙 s，纵轴为子载波 k。黑色为导频，白色为中心空载波，灰色为未采到 / Unobserved的资源。q 只数非导频载波。图中数字、星座与表格逐区对应。</p><p>每帧仅用 H1 的 228 个资源统一归一化。I 水平向右，Q 竖直向上。N 是预测资源数，n 是星座抽取点数。FEC 给出通过数与实际检查数，未采到 / Unobserved的码字不参与检查。<a href='https://arxiv.org/html/2610.29387v2#A1'>Liu 等，附录 A</a></p><p lang='en'>L and U use file order. L00–06 correspond to R00–06, L07 to R16, L08–14 to R07–13, L15 to R17 and L16–17 to R14–15 by pattern only. Horizontal slots, vertical carriers. Black pilots, white DC nulls, gray unobserved. Each frame uses one gain from 228 H1 samples. I points right and Q up. N is predicted size, n is plotted count. FEC counts passed/tested words.</p>");
     for c in cs.iter().rev() {
         write!(
             out,
