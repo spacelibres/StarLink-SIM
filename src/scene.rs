@@ -79,10 +79,11 @@ pub fn sample(captures: &[Capture], k: usize, t: f64) -> Option<&Frame> {
                 Profile::Legacy
             }
     })?;
-    let idx = if k == 5 && (15.3..15.5).contains(&t) {
-        15.min(c.frames.len() - 1)
-    } else if live(k, t) {
-        (((t - WINDOWS[k].0) * 7.5) as usize + k) % c.frames.len()
+    // Phase offsets align representative source frames to the filmed GPS readouts.
+    // These are virtual channels. Their sample times are independent.
+    let phase = [6, 1, 0, 3, 4, 1, 6, 7][k];
+    let idx = if live(k, t) {
+        (((t - WINDOWS[k].0) * 7.5) as usize + phase) % c.frames.len()
     } else {
         [11, 1, 2, 0, 5, 0, 6, 8][k].min(c.frames.len() - 1)
     };

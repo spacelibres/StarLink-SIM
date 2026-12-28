@@ -74,14 +74,14 @@ pub fn spectrum(d: &Canvas, capture: Option<&Capture>, time: f64, hold: bool) {
                 format!("{freq:.1}")
             },
         );
-        if k < 8 {
+        if let Some(&channel) = CH.get(k) {
             d.line(
                 u,
                 y - 6.,
                 u + w / 8. - 3.,
                 y - 6.,
                 3.5,
-                if real { MINT } else { CH[k] },
+                if real { MINT } else { channel },
             );
         }
     }
@@ -503,17 +503,7 @@ pub fn detail(d: &Canvas, r: Option<&Row>, raw: bool, pinned: bool, t: f64) {
         d.num(x, 977., 22., DIM, "SEQ");
         d.num(x + 63., 977., 22., FG, format!("~{seq}"));
     } else {
-        d.txt(
-            x,
-            936.,
-            21.,
-            DIM,
-            if raw {
-                d.l("样点时间", "Sample time", "Muestra")
-            } else {
-                d.l("源帧时间", "Source time", "Tiempo IQ")
-            },
-        );
+        d.txt(x, 936., 21., DIM, d.l("样点时间", "Sample time", "Muestra"));
         d.num(
             1524.,
             936.,

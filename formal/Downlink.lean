@@ -40,4 +40,32 @@ theorem sample_clock (epoch : ℝ) :
 
 theorem duration : (12500000 : ℝ) / 250000000 = 50 / 1000 := by norm_num
 theorem peak (old current : ℝ) : current ≤ max old current := le_max_right _ _
+-- A complex FFT can be represented as a real matrix on stacked I and Q.
+-- This argument assumes scaled column orthogonality, not the energy law.
+theorem orthogonal_energy {ι : Type} [Fintype ι] [DecidableEq ι]
+    (A : ι → ι → ℝ) (x : ι → ℝ)
+    (orth : ∀ j k, (∑ i, A i j * A i k) = if j = k then (2048 : ℝ) else 0) :
+    (∑ i, (∑ j, A i j * x j)^2) = 2048 * ∑ j, (x j)^2 := by
+  have expand : ∀ i, (∑ j, A i j * x j)^2 =
+      ∑ j, ∑ k, A i j * A i k * (x j * x k) := by
+    intro i
+    rw [pow_two, Finset.sum_mul]
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro k _
+    ring
+  simp_rw [expand]
+  rw [Finset.sum_comm, Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [Finset.sum_comm]
+  simp_rw [← Finset.sum_mul, orth]
+  simp [ite_mul, pow_two]
+
+-- Every accepted ECEF ground candidate must be close to the WGS84 surface.
+theorem surface_gate (h : ℝ) (gate : |h| < 100) : -100 < h ∧ h < 100 :=
+  abs_lt.mp gate
+
 end Downlink

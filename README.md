@@ -1,0 +1,62 @@
+# spacelibre · Starlink Sim 0.1.3
+
+Rust 桌面回放工具。Windows 本地包中双击 `starlink-sim.exe`。保留同目录的 `data`。不连接 SDR，不需要联网，不发送数据。
+
+**先看八路仿真，再按 M 切换到 250 或 480 MS/s 录波。** 仿真重现所给 31.87 秒视频里的画面与轮显。两份录波来自不同年代、不同接收机，不能解释为同时接收。只在 IQ 模式使用带单位的实测数值做定量分析。
+
+| 操作 | 功能 |
+| --- | --- |
+| M 或点击顶部模式名 | 在八路仿真与本机已提供的 IQ 文件之间循环 |
+| 空格或右上角 | 暂停、继续 |
+| 拖动底部进度条 | 定位并暂停，Home 回到起点 |
+| ← / → | 仿真前后移动 0.25 秒，IQ 模式跳转到相邻已解码帧并暂停 |
+| 点击通道或数字 1–8 | 锁定通道，R、轮显按钮或再次点击同一行解除 |
+| 点击 IQ 帧行 | 定位到该帧 PSS，列表显示截至该时刻的最近八帧 |
+| P 或点击峰值保持 | 开关峰值曲线 |
+| S 或点击底部倍率 | 0.5、1、2、4 倍。IQ 模式用每秒播放的录波毫秒数标示 |
+| L 或顶部语言 | 简体中文、English、Español |
+| F11 / Esc | 切换或退出全屏 |
+
+**English** — Press M to cycle between simulated channels and separate IQ recordings. Space pauses, arrows step, L changes language. Drag the bottom timeline to seek. The simulation reuses measured states with synthetic power and timing.
+
+**Español** — M alterna entre la simulación y las grabaciones IQ independientes. Espacio pausa, las flechas avanzan por tramas y L cambia el idioma. Arrastre la barra inferior para buscar. La potencia y la temporización de los ocho canales son simuladas.
+
+## 构建与复现
+
+使用支持 Rust 2024 的近期稳定工具链，本机验证使用 Rust 1.99.1。依赖版本见 Cargo.lock。首次构建需要访问 GitHub 和 crates.io。使用 eframe、wgpu 和操作系统字体。Linux 建议安装 Noto Sans CJK 和 Liberation Sans。未找到中文字体时回退到英文。视频参考尺寸为 1920×1080，建议 16∶9 全屏。
+
+```sh
+cargo build --locked --release
+cargo run --locked --release -- --data data
+cargo run --locked --release -- --data data --source 250 --time 28.6 --paused --lang en
+cargo run --locked --release -- --data data --rebuild --report iq-report.json
+```
+
+`--time` 的单位在仿真中为秒，IQ 中为毫秒。指定报告路径须为新文件。仅 `--report` 可以使用经过散列核验的索引，`--rebuild` 从原始样点重新解码并写索引，可能需要约一分钟。报告的 GPS 时间保存为十进制字符串。可用 `--shot view.png --time 15.4 --width 1280` 输出静帧，宽度按系统逻辑像素指定。
+
+## 数据
+
+本机包附两份原始输入的本地副本和派生索引，未推送或公开再分发。Git 只保存程序与校验参数。新克隆可在仓库根目录创建 data 目录并取得 [250 MS/s 发行资产](https://github.com/misaka666/Starlink-Downlink-Analysis/releases/tag/v2.0.0)。
+
+```sh
+curl -fL --create-dirs -o data/Starlink_Downlink_IQ_250MSps.bin https://github.com/misaka666/Starlink-Downlink-Analysis/releases/download/v2.0.0/Starlink_Downlink_IQ_250MSps.bin
+```
+
+旧版 NPY 使用本地已存档的 `data/Starlink_Downlink_IQ.npy`。[旧发行页](https://github.com/misaka666/Starlink-Downlink-Analysis/releases/tag/v1.0.0) 此次查询没有可下载附件。也可用 `--data` 指向已有目录。只提供一份时，另一来源的字段留空。没有录波时仅可查看仿真曲线。校验不符的文件不会参与回放。
+
+[研究与验证记录](docs/SCIENCE.md) · [版本记录](CHANGELOG.md) · [形式证明](formal/Downlink.lean)
+
+## 验证与发行
+
+```sh
+cargo fmt --check
+cargo test --release --locked
+cargo test --release --locked -- --include-ignored --skip annotated_release
+cd formal
+lake exe cache get
+lake build
+cd ..
+cargo test --release --locked --test release -- --ignored
+```
+
+第三条要求本机具备两份录波。最后一条要求干净仓库及完整注释标签历史。每个里程碑先递增 Cargo.toml 的补丁位，同步 Cargo.lock 和 CHANGELOG.md，通过测试再提交并创建同号注释标签。发布检查对比各版本的 Cargo.toml、标签对象、父提交及版本连续性。已发布标签保持不变。CI 定义在 .github/workflows/verify.yml。

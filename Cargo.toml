@@ -1,6 +1,6 @@
 [package]
 name = "starlink-sim"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 publish = false
 
@@ -15,4 +15,3 @@ png = "0.18"
 
 leosop = {git="https://github.com/spacelibres/LeoSOP", rev="37bfbbc11492e9ceb4a20bc0c968c513b244c67b", default-features=false}
 anyhow="1"
-

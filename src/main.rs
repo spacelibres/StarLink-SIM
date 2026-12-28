@@ -238,7 +238,7 @@ impl App {
                 }
             }
         }
-        let elapsed = self.last.elapsed().as_secs_f64().min(0.15);
+        let elapsed = self.last.elapsed().as_secs_f64();
         self.last = Instant::now();
         let speed = [0.5, 1., 2., 4.][self.rate];
         if self.playing {
@@ -521,9 +521,36 @@ fn main() -> anyhow::Result<()> {
         );
         captures.push(c);
     }
+    if let Some(path) = arg("--report") {
+        anyhow::ensure!(!captures.is_empty(), "no verified IQ");
+        let series=captures.iter().map(|c|{
+            let (name,hash,_,rate)=c.profile.spec();
+            serde_json::json!({
+             "file":name,"sha256":hash,"rate_Msps":rate,"duration_ms":c.duration_ms,
+             "fft_windows":c.spectra.len(),"window_length":starlink_sim::N,
+             "power_reference":if c.profile==Profile::Ut{"CI16 / 32768"}else{"complex amplitude 1"},
+             "accepted":c.frames.len(),"failed_candidates":c.rejected,
+             "states":c.frames
+            })
+        }).collect::<Vec<_>>();
+        let report = serde_json::json!({"version":env!("CARGO_PKG_VERSION"),
+            "scope":"independent IQ sources only","xyz":"ECEF m","velocity":"ECEF m/s",
+            "geo":"WGS84 lat deg, lon deg, ellipsoidal height km","gps":"GPS seconds",
+            "ground":"candidate lat deg, lon deg","time_ms":"PSS time from start of file","captures":series});
+        serde_json::to_writer_pretty(std::fs::File::create_new(path)?, &report)?;
+        return Ok(());
+    }
     if flag("--rebuild") {
         anyhow::ensure!(!captures.is_empty(), "missing IQ files");
         return Ok(());
+    }
+    if let Some(rate) = arg("--source") {
+        anyhow::ensure!(
+            captures
+                .iter()
+                .any(|c| rate == format!("{}", c.profile.spec().3)),
+            "requested IQ capture missing"
+        );
     }
     let im = logo();
     let width = arg("--width")
@@ -553,4 +580,61 @@ fn main() -> anyhow::Result<()> {
         Box::new(move |cc| Ok(Box::new(App::new(&cc.egui_ctx, captures, im)))),
     )
     .map_err(|e| anyhow::anyhow!("{e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn press(ctx: &Context, app: &mut App, key: Key) {
+        let events = [true, false].map(|pressed| Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        });
+        let input = RawInput {
+            events: events.to_vec(),
+            ..Default::default()
+        };
+        let _ = ctx.run_ui(input, |ui| app.draw(ui));
+    }
+    #[test]
+    fn keyboard() {
+        let ctx = Context::default();
+        let mut app = App::new(&ctx, vec![], logo());
+        let lang = app.lang;
+        press(&ctx, &mut app, Key::Space);
+        assert!(!app.playing);
+        press(&ctx, &mut app, Key::Home);
+        press(&ctx, &mut app, Key::ArrowRight);
+        assert_eq!(app.time, 0.25);
+        press(&ctx, &mut app, Key::Num6);
+        assert_eq!(app.pin, Some(5));
+        press(&ctx, &mut app, Key::R);
+        assert!(app.pin.is_none());
+        press(&ctx, &mut app, Key::P);
+        assert!(!app.hold);
+        press(&ctx, &mut app, Key::L);
+        assert_ne!(app.lang, lang);
+        press(&ctx, &mut app, Key::S);
+        assert_eq!(app.rate, 2);
+    }
+    #[test]
+    #[ignore = "requires UT IQ file"]
+    fn playback() {
+        let ctx = Context::default();
+        let c = load(std::path::Path::new("data"), Profile::Ut, false).unwrap();
+        let mut app = App::new(&ctx, vec![c], logo());
+        press(&ctx, &mut app, Key::M);
+        assert_eq!(app.source, 1);
+        press(&ctx, &mut app, Key::Home);
+        press(&ctx, &mut app, Key::ArrowRight);
+        assert_eq!(app.time, app.captures[0].frames[0].time_ms);
+        assert!((app.time - 0.5).abs() < 0.00001);
+        press(&ctx, &mut app, Key::ArrowLeft);
+        assert_eq!(app.raw().unwrap().at(app.time), 9);
+        press(&ctx, &mut app, Key::M);
+        assert_eq!(app.source, 0);
+    }
 }

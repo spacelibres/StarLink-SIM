@@ -62,7 +62,7 @@ pub fn analyze(iq: &[C], full_scale: f64) -> (Vec<Vec<f32>>, Vec<f32>) {
     let fft = FftPlanner::new().plan_fft_forward(N);
     let mut spectra = vec![];
     let mut power = vec![];
-    for block in iq.chunks_exact(N) {
+    for block in iq.as_chunks::<N>().0 {
         let mut samples = block.to_vec();
         fft.process(&mut samples);
         samples.rotate_left(N / 2);
