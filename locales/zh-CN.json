@@ -246,7 +246,7 @@
   "Reference changed": "参考点变化",
   "Beyond last frame": "超出录播范围",
   "No match": "没有配对帧",
-  "Adjacent byte": "波束候选值（相邻字节）",
+  "Adjacent byte": "原始字节 / 候选周期（帧）",
   "Next candidate": "下一候选帧",
   "No eligible slot": "本帧没有可核对的候选时隙",
   "Result": "核对结果",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "实收值来自目标帧，横线表示没有该帧读数。",
   "Raw bits [D]": "查看原始位图 [D]",
   "Value (byte)": "实收值",
-  "Delay": "延时"
+  "Delay": "延时",
+  "Countdown boundary": "倒计时边界",
+  "Reload": "重载"
 }

@@ -52,13 +52,13 @@
 
 ## 未来波束分配候选
 
-单源和八视图回放共用这一页。若右侧显示 OFDM，按 O 切到广播详情。区域候选下方给出当前波束候选值、下一候选帧、预计延时和参考点核对结果。点击该区域或按 B 暂停并展开列表，按左右键切帧，按 D 切换原始位图，再按 B 收起。按命令直接打开示例 `starlink-sim --source 250 --time 14 --beam --lang zh-CN --paused`。
+单源和八视图回放共用这一页。若右侧显示 OFDM，按 O 切到广播详情。区域候选下方给出原始字节、候选周期、下一候选帧、预计延时和参考点核对结果。点击该区域或按 B 暂停并展开列表，按左右键切帧，按 D 切换原始位图，再按 B 收起。按命令直接打开示例 `starlink-sim --source 250 --time 14 --beam --lang zh-CN --paused`。
 
 ![广播详情 / Broadcast details](images/beam.png)
 
 **怎样读第一行**
 
-U03 的波束候选值为 **107**，即紧随参考向量的字节 0x6B。下一行候选指向 6955，按 750 帧/秒换算，比当前帧晚 4 × 1000 / 750 ≈ 5.33 ms。录播中的 6955 帧也读出 107，参考点未变。表中 7 行有相同参考点，3 行超出录播范围，超出部分的值留空。参考点变化通过两帧的参考坐标直接比较。H3 为按坐标算出的最粗相容网格。相邻字节单独列出，不作为小区编号。
+U03 的相邻字节为 **107**（0x6B），候选周期为 **53 帧**。距倒计时边界 6996 还有 45 帧，即 60 ms。下一行候选指向 6955，按 750 帧/秒换算，比当前帧晚 4 × 1000 / 750 ≈ 5.33 ms。录播中的 6955 帧也读出 107，参考点未变。表中 7 行有相同参考点，3 行超出录播范围，超出部分的值留空。参考点变化通过两帧的参考坐标直接比较。H3 为按坐标算出的最粗相容网格。相邻字节单独列出，不作为小区编号。
 
 | 录播 / Capture | 相邻字节 / Byte | 参考网格候选 / Derived H3 | 参考坐标 / Reference |
 |---|---:|---|---|
@@ -73,6 +73,21 @@ U03 的 F = 6951，W = 0x0C5A，K = 45，J = 6。第 1 组的 0 位为 1，对�
 
 切换分析需要同时对照候选时隙、对应帧的实际参考向量与不同参考点的编号。当前位图提供时间索引，参考向量取自每个后续帧的独立字段。用 L 的清零配对作为反例，避免把每个零位读成切出或停发。
 
+### 如何核对候选周期
+
+图册开头按来源、卫星、时间段与字节分组。只对已见的 B = 107、115、121 取高七位 P = B >> 1。取 K = (W >> 1) & 63，检查 K ≤ 56 和 W = 2K + 512⌈K/8⌉。零字、K = P 的重载候选与格式不符的记录分列。普通帧检验 (F + K) mod P = 0。另用相同普通帧遍历 q = 2…63，要求每一帧满足 K < q 且 (F + K) mod q = 0。表中列出所有通过的 q。固定零相位，未拟合偏移。倒计时边界为算术外推，时隙仍从位图读取。
+
+|来源 / Source|B → P|对齐 / Ordinary|不同边界 F + K / Distinct ends|q|
+|---|---|---|---|---|
+|UT|107 → 53|9/9|6943, 6996|53|
+|Legacy|121 → 60|18/18|4380|60|
+|LeoSOP 5890|115 → 57|14/14|8436|37, 38, 57|
+|LeoSOP 32108|107 → 53|11/11|9858, 9911, 9964, 10070|53|
+
+单个边界不能展示重复。5890 的 17 帧中 3 帧为零字，32108 的 14 帧中 2 帧为零字、1 帧为重载。按消息 GPS 秒划分 15 秒区间，156 字节记录只核对计数及末尾相对偏移 −36 到 −34 的三个字节。独立归档用 `cargo test --release --locked --lib period::` 核对。JSON 的 `captures[].atlas[].period_candidate` 给出原值、相位、状态和边界。
+
+本地 E137 的 Qin 汇总可用 `cargo run --release --locked --example periods -- E137.json` 复算。只保留前缀完整观测的记录，752 条中 13 条零字、101 条重载，638 条普通帧全部对齐，覆盖 108 个不同边界。纳入部分前缀后为 795/795，共 109 个边界。Qin 与 UT 有重叠，分开统计。E137 文件不随软件分发。
+
 ### 参考向量之后的字段
 
 ![U03 时隙表 / Slot table](images/slots.png)
@@ -81,7 +96,7 @@ U03 · UT 250 MS/s · [数据来源与许可 / Data credit and license](NOTICES.
 
 在第 02 区按 B 再按 Page Down。金色行中 +0 是紧接参考向量的字节，W 是计时字，i0..13 给出按时间候选顺序排列的十六进制数字。对本版两组 163 字节的 00 记录，向量为字节 [103,127)，+0 在 127，W 在 [128,130)，候选表在 [130,137)。135 字节分支的相对位置相同，三个起点各提前 28 字节。156 字节布局不套用该表。表和 +0 保留为探索性读数，仍计入未归类范围。没有证据将 +0 等同于外部图表的 A。
 
-依据本地实验 E137–E139，W 按小端解释。仅检验 W = 2K + 512⌈K/8⌉ 且 1 ≤ K < 53 的普通帧。每字节低半字节在先。第 i 组的第 d 位对应 F + 4i + d，其中 1 ≤ i ≤ 13，0 ≤ d < 4，4i + 3 < K。跳过多位置位组、零字、重载帧和越界组。仅与同录播、同卫星编号、同 GPS 锚点、到达差误差不超过 0.05 帧的实收记录配对。点击 HTML 图册中 1 或 0 列的链接查看对应帧。
+依据本地实验 E137–E139，W 按小端解释。仅检验 W = 2K + 512⌈K/8⌉ 且 1 ≤ K < P 的普通帧。每字节低半字节在先。第 i 组的第 d 位对应 F + 4i + d，其中 1 ≤ i ≤ 13，0 ≤ d < 4，4i + 3 < K。跳过多位置位组、零字、重载帧和越界组。仅与同录播、同卫星编号、同 GPS 锚点、到达差误差不超过 0.05 帧的实收记录配对。点击 HTML 图册中 1 或 0 列的链接查看对应帧。
 
 | 录播 / Capture | 帧 / Frames | +0 | 置位配对 / Set pairs | 清零配对 / Clear pairs | 不同参考点 / Distinct references |
 |---|---:|---:|---:|---:|---:|
@@ -123,15 +138,23 @@ Lean 的 padding_unique 和 unit_key_bound 分别证明给定容量与记录长�
 
 In single-source and eight-view replay, press O if OFDM is visible. Click the region in Broadcast or press B to pause and see the time-ordered list. Press D to toggle the 56 raw bits. Use the arrow keys to step, then B to collapse. Launch with `starlink-sim --source 250 --time 14 --beam --lang en --paused`.
 
-Read U03 as follows. Its candidate value is 107 (0x6B), the raw byte after the reference. Frame 6955 is four frames or about 5.33 ms later at 750 frames/s. It also contains 107 and the same reference. Seven targets have matching coordinates. Three targets fall outside the archive and have blank values. Compare reference coordinates directly. H3 is the coarsest compatible grid derived from the coordinates. The byte is tracked separately from the grid index. Expand any frame in the atlas or read `captures[].atlas[].beam_candidates` for counters, frame differences, nominal delays, observed bytes, reference coordinates and comparison results.
+Read U03 as follows. Its raw byte 107 (0x6B) suggests a 53-frame period. The countdown ends at 6996 in 45 frames or 60 ms. Frame 6955 is four frames or about 5.33 ms later at 750 frames/s. It also contains 107 and the same reference. Seven targets have matching coordinates. Three targets fall outside the archive and have blank values. Compare reference coordinates directly. H3 is the coarsest compatible grid derived from the coordinates. The byte is tracked separately from the grid index. Expand any frame in the atlas or read `captures[].atlas[].beam_candidates` for counters, frame differences, nominal delays, observed bytes, reference coordinates and comparison results.
 
 For U03, F = 6951, W = 0x0C5A, K = 45 and J = 6. Group 1 bit 0 points to 6955. Groups 1–7 match 6955, 6959, 6963, 6967, 6971, 6975 and 6979 with unchanged references. Groups 8–10 have set bits beyond the recording. Group 11 spans offsets 44–47 and crosses K. Dim groups show raw bits only. Mint indicates an eligible set bit. The signs = and ≠ compare the observed reference coordinates with the source. No sign means no comparison. The time bitmap and later reference fields are distinct observations. Legacy clear-bit matches show why a zero cannot itself indicate a switch.
+
+### Testing the period
+
+Expand the groups at the top of the atlas. For observed bytes B = 107, 115 and 121, test P = B >> 1. Extract K = (W >> 1) & 63. Require K ≤ 56 and the exact timing word below. Separate zeros, reload candidates K = P and invalid words. Test (F + K) mod P = 0 on ordinary rows. On those same rows, list every q in 2…63 satisfying both K < q and (F + K) mod q = 0 without fitting a phase. A single boundary cannot show repetition. ID 5890 admits 37, 38 and 57, all at 8436. A projected boundary is distinct from a bitmap slot.
+
+Run `cargo test --release --locked --lib period::` for the independent LeoSOP archive. ID 5890 has three zeros among 17 rows. ID 32108 has two zeros and one reload among 14. Group by 15-second intervals from message GPS seconds. Only test F and the three bytes at offsets −36 through −34 in 156-byte records. See `captures[].atlas[].period_candidate` for raw fields, phase, state and projected end.
+
+For an optional local E137 export, run `cargo run --release --locked --example periods -- E137.json`. Of 752 Qin rows with fully observed prefixes, 13 have zero words and 101 are reloads. All 638 ordinary rows align across 108 distinct ends. Including partial prefixes gives 795/795 and 109 ends. UT overlaps Qin. Keep the counts separate. The export is not bundled.
 
 ### Fields following the reference vector
 
 Press B then Page Down in region 02. In the gold row, +0 is the raw byte after the vector, W is the timing word and i0..13 lists hex digits in candidate time order. In a 163-byte 00 record the vector spans [103,127), followed by byte 127, W at [128,130) and seven bytes at [130,137). For 135 bytes subtract 28 from each offset. Exclude the 156-byte layout. The adjacent byte and table remain exploratory and count as unmapped. The external chart's A has no established mapping to +0.
 
-Following local experiments E137–E139, require little-endian W = 2K + 512⌈K/8⌉ with 1 ≤ K < 53. Read low nibbles first. Bit d of group i proposes F + 4i + d, with 1 ≤ i ≤ 13, 0 ≤ d < 4 and 4i + 3 < K. Exclude multi-bit groups, inactive words, reloads and incomplete groups. Match within one capture, satellite ID and GPS anchor, allowing 0.05 frame arrival error. Follow links under 1 or 0 in the HTML atlas.
+Following local experiments E137–E139, require little-endian W = 2K + 512⌈K/8⌉ with 1 ≤ K < P. Read low nibbles first. Bit d of group i proposes F + 4i + d, with 1 ≤ i ≤ 13, 0 ≤ d < 4 and 4i + 3 < K. Exclude multi-bit groups, inactive words, reloads and incomplete groups. Match within one capture, satellite ID and GPS anchor, allowing 0.05 frame arrival error. Follow links under 1 or 0 in the HTML atlas.
 
 The [table](#slots) counts source–observation pairs. Repeated targets prevent interpreting the counts as independent accuracy trials. Legacy has 73 received pairs at clear bits. Each recording contains only one reference, so cell changes cannot be tested. The atlas shows F modulo 53 and 57 separately. Neither short recording establishes a period independently or proves that F equals the external chart's C. Reproduce with both pinned inputs and `cargo test --locked --release --test archive slot_ -- --include-ignored`.
 

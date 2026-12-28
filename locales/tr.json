@@ -246,7 +246,7 @@
   "Reference changed": "Nokta değişti",
   "Beyond last frame": "Kayıt sonrası",
   "No match": "Eşleşme yok",
-  "Adjacent byte": "Sonraki bayt",
+  "Adjacent byte": "Bayt / olası periyot",
   "Next candidate": "Sonraki aday",
   "No eligible slot": "Uygun yuva yok",
   "Result": "Sonuç",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "Baytlar sonraki karelerden gelir.",
   "Raw bits [D]": "Ham bitler [D]",
   "Value (byte)": "Değer",
-  "Delay": "Δt"
+  "Delay": "Δt",
+  "Countdown boundary": "Sayım sonu",
+  "Reload": "Yenile"
 }

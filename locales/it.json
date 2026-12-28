@@ -246,7 +246,7 @@
   "Reference changed": "Punto cambiato",
   "Beyond last frame": "Oltre la fine",
   "No match": "Senza coppia",
-  "Adjacent byte": "Byte adiacente",
+  "Adjacent byte": "Byte / periodo ipotetico",
   "Next candidate": "Prossimo frame",
   "No eligible slot": "Nessuno slot valido",
   "Result": "Esito",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "Byte dai frame successivi.",
   "Raw bits [D]": "Bit grezzi [D]",
   "Value (byte)": "Valore",
-  "Delay": "Δt"
+  "Delay": "Δt",
+  "Countdown boundary": "Fine conteggio",
+  "Reload": "Ricarica"
 }

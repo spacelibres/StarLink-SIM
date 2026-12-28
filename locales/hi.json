@@ -246,7 +246,7 @@
   "Reference changed": "संदर्भ बदला",
   "Beyond last frame": "अंतिम फ़्रेम के बाद",
   "No match": "मेल नहीं",
-  "Adjacent byte": "अगला बाइट",
+  "Adjacent byte": "बाइट / संभावित अवधि",
   "Next candidate": "अगला संभावित फ़्रेम",
   "No eligible slot": "कोई योग्य स्लॉट नहीं",
   "Result": "परिणाम",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "बाइट अगले फ़्रेम से हैं।",
   "Raw bits [D]": "बिट [D]",
   "Value (byte)": "मान",
-  "Delay": "देरी"
+  "Delay": "देरी",
+  "Countdown boundary": "गिनती का अंत",
+  "Reload": "रीलोड"
 }

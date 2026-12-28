@@ -1,5 +1,11 @@
 # 版本记录 · Changelog
 
+## 0.1.19
+
+广播详情分列原始字节、候选周期、下一候选时隙和倒计时边界。图册逐帧比较周期，单列零字与重载，加入 31 条独立归档记录。JSON 增加 period_candidate。新增两条条件算术证明。
+
+Separate the raw byte, candidate period, next slot and countdown boundary. Compare periods in the atlas with inactive and reload rows marked separately and 31 archive records shown independently. Add period_candidate to JSON and two conditional arithmetic proofs.
+
 ## 0.1.18
 
 按预计时间列出波束分配候选，显示相邻字节的十进制和十六进制值、参考网格、目标帧及后续实收值。按 D 查看原始位图。图册和 JSON 新增逐帧时间表。

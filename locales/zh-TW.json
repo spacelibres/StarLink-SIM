@@ -246,7 +246,7 @@
   "Reference changed": "參考點變化",
   "Beyond last frame": "超出末幀",
   "No match": "沒有配對幀",
-  "Adjacent byte": "波束候選值（相鄰位元組）",
+  "Adjacent byte": "原始位元組 / 候選週期（幀）",
   "Next candidate": "下一候選幀",
   "No eligible slot": "本幀沒有可核對的候選時隙",
   "Result": "核對結果",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "表中數值來自後續幀，橫線表示沒有對應讀數。",
   "Raw bits [D]": "原始位圖 [D]",
   "Value (byte)": "實收值",
-  "Delay": "延時"
+  "Delay": "延時",
+  "Countdown boundary": "倒數邊界",
+  "Reload": "重載"
 }

@@ -577,13 +577,7 @@ pub fn detail(
             && let Some(a) = frame.ofdm.clock.after_ground.as_ref()
         {
             d.txt(x, 921., 19., DIM, d.tr("Adjacent byte"));
-            d.num(
-                x + 287.,
-                921.,
-                20.,
-                FG,
-                format!("{}   (0x{:02X})", a.adjacent_byte, a.adjacent_byte),
-            );
+            d.num(x + 264., 921., 20., FG, period_text(a));
             if let Some(next) = c.beam_candidates(frame).first() {
                 d.txt(x, 953., 19., DIM, d.tr("Next candidate"));
                 d.num(
@@ -650,6 +644,12 @@ fn reference_label(d: &Canvas, state: starlink_sim::ReferenceCheck) -> (&'static
         Unmatched => (d.tr("No match"), DIM),
     }
 }
+fn period_text(a: &starlink_sim::ofdm::AfterGround) -> String {
+    let r = a.period(0);
+    let p = r.period.map_or("—".to_owned(), |v| v.to_string());
+    format!("{} (0x{:02X}) → {p}", r.byte, r.byte)
+}
+
 fn beam_summary(d: &Canvas, f: &Frame, c: &Capture) {
     use starlink_sim::ReferenceCheck;
     let x = 1362.;
@@ -675,15 +675,9 @@ fn beam_summary(d: &Canvas, f: &Frame, c: &Capture) {
         d.tr("Future beam allocation candidates"),
     );
     d.num(x + 395., 169., 21., FG, format!("F {}", t.counter));
-    d.block(x, 197., 524., 133., PLOT);
+    d.block(x, 197., 524., 110., PLOT);
     d.txt(x + 12., 221., 20., DIM, d.tr("Adjacent byte"));
-    d.num(
-        x + 292.,
-        221.,
-        23.,
-        FG,
-        format!("{}   (0x{:02X})", a.adjacent_byte, a.adjacent_byte),
-    );
+    d.num(x + 273., 221., 23., FG, period_text(a));
     let h3 = starlink_sim::doppler::predict(f, None)
         .and_then(|p| p.compatible_h3_centers.into_iter().next())
         .map_or("—".to_owned(), |(_, id)| id);
@@ -692,7 +686,7 @@ fn beam_summary(d: &Canvas, f: &Frame, c: &Capture) {
     if let Some([lat, lon]) = f.ground {
         d.num(
             x + 12.,
-            300.,
+            289.,
             21.,
             FG,
             format!(
@@ -704,6 +698,26 @@ fn beam_summary(d: &Canvas, f: &Frame, c: &Capture) {
             ),
         );
     }
+    let r = a.period(t.counter);
+    d.txt(x, 332., 20., DIM, d.tr("Countdown boundary"));
+    let label = match (r.boundary, r.delay_ms) {
+        (Some(n), Some(ms)) => format!("F {n}   +{ms:.2} ms"),
+        _ if r.state == starlink_sim::period::State::Reload => {
+            format!("{}  K = {}", d.tr("Reload"), r.k)
+        }
+        _ => format!("—   W = 0x{:04X}", r.word),
+    };
+    d.num(
+        x + 220.,
+        332.,
+        21.,
+        if r.state == starlink_sim::period::State::Aligned {
+            MINT
+        } else {
+            GOLD
+        },
+        label,
+    );
     if let Some(first) = candidates.first() {
         d.txt(x, 364., 20., DIM, d.tr("Next candidate"));
         d.num(
@@ -806,18 +820,17 @@ fn beam_table(d: &Canvas, f: &Frame, c: &Capture) {
             t.groups.unwrap_or_default()
         ),
     );
-    d.num(
-        x,
-        239.,
-        20.,
-        DIM,
-        format!(
-            "F % 53 = {}   F % 57 = {}   ID {}",
-            t.counter % 53,
-            t.counter % 57,
-            f.id
-        ),
-    );
+    d.num(x, 239., 20., DIM, {
+        let r = a.period(t.counter);
+        match (r.period, r.phase) {
+            (Some(p), Some(phase)) => format!(
+                "F % {p} = {phase}    F+K = {}    ID {}",
+                r.boundary.map_or("—".to_owned(), |b| b.to_string()),
+                f.id
+            ),
+            _ => format!("ID {}", f.id),
+        }
+    });
     d.block(x, 263., 524., 34., PLOT);
     d.num(
         x + 8.,

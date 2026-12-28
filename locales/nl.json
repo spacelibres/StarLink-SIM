@@ -246,7 +246,7 @@
   "Reference changed": "Gewijzigd punt",
   "Beyond last frame": "Na laatste frame",
   "No match": "Geen paar",
-  "Adjacent byte": "Volgende byte",
+  "Adjacent byte": "Byte / mogelijke periode",
   "Next candidate": "Volgende frame",
   "No eligible slot": "Geen geldig slot",
   "Result": "Uitkomst",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "Bytes uit latere frames.",
   "Raw bits [D]": "Ruwe bits [D]",
   "Value (byte)": "Waarde",
-  "Delay": "Δt"
+  "Delay": "Δt",
+  "Countdown boundary": "Einde aftelling",
+  "Reload": "Herlaad"
 }

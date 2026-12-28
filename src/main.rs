@@ -760,7 +760,7 @@ fn main() -> anyhow::Result<()> {
              "states":c.frames,"edge":c.edge,
              "doppler_arc":starlink_sim::doppler::arc_check(c,false),
              "m28_arc":starlink_sim::doppler::arc_check(c,true),
-             "atlas":c.atlas().enumerate().map(|(i,f)|serde_json::json!({"label":atlas::title(c.profile,i),"gps":f.gps,"observed":f.grid.observed,"beam_candidates":c.beam_candidates(f),"reference_prediction":starlink_sim::doppler::predict(f,c.rf(rf))})).collect::<Vec<_>>()
+             "atlas":c.atlas().enumerate().map(|(i,f)|serde_json::json!({"label":atlas::title(c.profile,i),"gps":f.gps,"observed":f.grid.observed,"period_candidate":f.ofdm.clock.after_ground.as_ref().map(|a|a.period(f.ofdm.clock.counter)), "beam_candidates":c.beam_candidates(f),"reference_prediction":starlink_sim::doppler::predict(f,c.rf(rf))})).collect::<Vec<_>>()
             })
         }).collect::<Vec<_>>();
         let report = serde_json::json!({"version":env!("CARGO_PKG_VERSION"),

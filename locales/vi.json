@@ -246,7 +246,7 @@
   "Reference changed": "Đổi điểm",
   "Beyond last frame": "Sau khung cuối",
   "No match": "Không khớp",
-  "Adjacent byte": "Byte liền kề",
+  "Adjacent byte": "Byte / chu kỳ dự kiến",
   "Next candidate": "Khung kế tiếp",
   "No eligible slot": "Không có khe phù hợp",
   "Result": "Kết quả",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "Byte từ các khung sau.",
   "Raw bits [D]": "Bit gốc [D]",
   "Value (byte)": "Giá trị",
-  "Delay": "Trễ"
+  "Delay": "Trễ",
+  "Countdown boundary": "Hết đếm ngược",
+  "Reload": "Nạp lại"
 }

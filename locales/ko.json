@@ -246,7 +246,7 @@
   "Reference changed": "기준점 변경",
   "Beyond last frame": "마지막 프레임 이후",
   "No match": "일치 없음",
-  "Adjacent byte": "인접 바이트",
+  "Adjacent byte": "바이트 / 주기 후보",
   "Next candidate": "다음 후보",
   "No eligible slot": "유효 슬롯 없음",
   "Result": "결과",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "후속 프레임에서 읽은 값입니다.",
   "Raw bits [D]": "원시 비트 [D]",
   "Value (byte)": "관측값",
-  "Delay": "지연"
+  "Delay": "지연",
+  "Countdown boundary": "카운트 종료",
+  "Reload": "다시 로드"
 }

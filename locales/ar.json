@@ -246,7 +246,7 @@
   "Reference changed": "تغير المرجع",
   "Beyond last frame": "بعد آخر إطار",
   "No match": "لا تطابق",
-  "Adjacent byte": "البايت التالي",
+  "Adjacent byte": "بايت / دورة محتملة",
   "Next candidate": "الإطار المرشح التالي",
   "No eligible slot": "لا توجد فتحة مطابقة",
   "Result": "النتيجة",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "البايتات من الإطارات اللاحقة",
   "Raw bits [D]": "البتات [D]",
   "Value (byte)": "القيمة",
-  "Delay": "تأخير"
+  "Delay": "تأخير",
+  "Countdown boundary": "حد العد التنازلي",
+  "Reload": "إعادة تحميل"
 }

@@ -246,7 +246,7 @@
   "Reference changed": "Точка изменилась",
   "Beyond last frame": "За концом записи",
   "No match": "Нет пары",
-  "Adjacent byte": "Следующий байт",
+  "Adjacent byte": "Байт / гипотеза периода",
   "Next candidate": "Следующий кадр",
   "No eligible slot": "Нет слотов для сверки",
   "Result": "Итог",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "Байты из следующих кадров.",
   "Raw bits [D]": "Биты [D]",
   "Value (byte)": "Байт",
-  "Delay": "Δt"
+  "Delay": "Δt",
+  "Countdown boundary": "Конец отсчёта",
+  "Reload": "Сброс"
 }

@@ -246,7 +246,7 @@
   "Reference changed": "Point différent",
   "Beyond last frame": "Après la fin",
   "No match": "Sans paire",
-  "Adjacent byte": "Octet adjacent",
+  "Adjacent byte": "Octet / période possible",
   "Next candidate": "Prochaine trame",
   "No eligible slot": "Aucun créneau valide",
   "Result": "Bilan",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "Octets des trames suivantes.",
   "Raw bits [D]": "Bits bruts [D]",
   "Value (byte)": "Valeur",
-  "Delay": "Délai"
+  "Delay": "Délai",
+  "Countdown boundary": "Fin du décompte",
+  "Reload": "Recharge"
 }

@@ -233,4 +233,13 @@ theorem slot_unique (i j d e : ℤ) (d0 : 0 ≤ d) (d4 : d < 4)
     · linarith
   exact ⟨h, by linarith⟩
 
+-- Conditional arithmetic for the period test and the byte split.
+theorem countdown_boundary (f k p i j : ℤ) (hf : f = i*p+j) (hk : j+k=p) :
+    f+k=(i+1)*p := by
+  rw [hf, add_assoc, hk]
+  ring
+
+theorem period_from_odd_byte (b p : ℕ) (hb : b = 2*p+1) : b/2 = p := by
+  omega
+
 end Downlink

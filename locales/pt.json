@@ -246,7 +246,7 @@
   "Reference changed": "Ponto diferente",
   "Beyond last frame": "Após a gravação",
   "No match": "Sem par",
-  "Adjacent byte": "Byte adjacente",
+  "Adjacent byte": "Byte / período possível",
   "Next candidate": "Próximo quadro",
   "No eligible slot": "Sem intervalo válido",
   "Result": "Análise",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "Bytes dos quadros seguintes.",
   "Raw bits [D]": "Bits [D]",
   "Value (byte)": "Valor",
-  "Delay": "Atraso"
+  "Delay": "Atraso",
+  "Countdown boundary": "Fim da contagem",
+  "Reload": "Recarga"
 }

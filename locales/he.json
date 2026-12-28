@@ -246,7 +246,7 @@
   "Reference changed": "הנקודה השתנתה",
   "Beyond last frame": "אחרי המסגרת",
   "No match": "ללא התאמה",
-  "Adjacent byte": "הבית הבא",
+  "Adjacent byte": "בית / מחזור אפשרי",
   "Next candidate": "המועמד הבא",
   "No eligible slot": "אין חריץ מתאים",
   "Result": "תוצאה",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "הבתים מהמסגרות הבאות",
   "Raw bits [D]": "סיביות [D]",
   "Value (byte)": "ערך",
-  "Delay": "זמן"
+  "Delay": "זמן",
+  "Countdown boundary": "סוף הספירה",
+  "Reload": "טעינה מחדש"
 }

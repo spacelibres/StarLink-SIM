@@ -246,7 +246,7 @@
   "Reference changed": "Reference changed",
   "Beyond last frame": "Beyond last frame",
   "No match": "No match",
-  "Adjacent byte": "Candidate byte",
+  "Adjacent byte": "Byte / possible period",
   "Next candidate": "Next candidate",
   "No eligible slot": "No eligible slot",
   "Result": "Result",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "Bytes come from later frames.",
   "Raw bits [D]": "Raw bits [D]",
   "Value (byte)": "Value",
-  "Delay": "Delay"
+  "Delay": "Delay",
+  "Countdown boundary": "Countdown end",
+  "Reload": "Reload"
 }

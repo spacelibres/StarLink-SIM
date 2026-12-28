@@ -2,7 +2,7 @@
 
 # StarLink-SIM
 
-**v0.1.18** · Rust 2024 · [官网 / Website](https://spacelibres.github.io/StarLink-SIM/) · [下载 / Releases](https://github.com/spacelibres/StarLink-SIM/releases/latest) · [中文](#zh) · [English](#en) · [研究文档 / Research](#research) · [版本记录 / Changelog](CHANGELOG.md)
+**v0.1.19** · Rust 2024 · [官网 / Website](https://spacelibres.github.io/StarLink-SIM/) · [下载 / Releases](https://github.com/spacelibres/StarLink-SIM/releases/latest) · [中文](#zh) · [English](#en) · [研究文档 / Research](#research) · [版本记录 / Changelog](CHANGELOG.md)
 
 离线查看 Ku 波段录播中的 OFDM 资源、星座和校验结果，或按 UTC 回放 S 波段功率谱。所有分析在本机运行。
 
@@ -73,7 +73,7 @@ Clone and build with the commands above using stable Rust with edition 2024 supp
 
 ![未来波束分配候选 / Future beam allocation candidates](docs/images/beam.png)
 
-*图 3b · 在广播详情点击区域候选或按 B，查看 U03 的候选值 107 和晚 5.33 ms 的下一候选帧。 / Fig. 3b · Click the region in Broadcast or press B to see the U03 candidate byte 107 and next frame at +5.33 ms.*
+*图 3b · 在广播详情点击区域候选或按 B，查看 U03 的原始字节 107、候选周期 53 帧、下一候选帧（+5.33 ms）和倒计时边界（+60 ms）。 / Fig. 3b · Click the region in Broadcast or press B to see U03 byte 107, candidate period of 53 frames, next slot at +5.33 ms and countdown boundary at +60 ms.*
 
 ### Controls
 
@@ -156,9 +156,9 @@ lake exe cache get
 lake build
 ```
 
-标签检查需干净工作树和完整注释标签历史。另在仓库根目录使用下列命令验证两份固定 Ku 数据，S 波段测试见专页。持续集成流程见 [verify.yml](.github/workflows/verify.yml)。[Lean 文件](formal/Downlink.lean) 的 35 条定理或引理只覆盖所列数学命题，包括时隙索引和边界。
+标签检查需干净工作树和完整注释标签历史。另在仓库根目录使用下列命令验证两份固定 Ku 数据，S 波段测试见专页。持续集成流程见 [verify.yml](.github/workflows/verify.yml)。[Lean 文件](formal/Downlink.lean) 的 37 条定理或引理只覆盖所列数学命题，包括时隙索引和边界。
 
-The tag check requires a clean full clone with annotated releases. In the repository root, the additional command below exercises both pinned Ku captures. S-band tests are described separately. See [CI](.github/workflows/verify.yml). The 35 theorems or lemmas in [Lean](formal/Downlink.lean) cover the stated mathematical claims only. These include slot indexing and bounds.
+The tag check requires a clean full clone with annotated releases. In the repository root, the additional command below exercises both pinned Ku captures. S-band tests are described separately. See [CI](.github/workflows/verify.yml). The 37 theorems or lemmas in [Lean](formal/Downlink.lean) cover the stated mathematical claims only. These include slot indexing and bounds.
 
 ```sh
 cargo test --release --locked -- --include-ignored --skip annotated_release --skip all_recordings --skip local_player_controls

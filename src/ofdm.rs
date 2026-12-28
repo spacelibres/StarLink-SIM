@@ -110,12 +110,11 @@ impl AfterGround {
     /// E138/E139 test only whole future groups before the countdown boundary.
     /// Skip reloads, inactive words, malformed groups and unsupported periods.
     pub fn candidate(&self, delta: usize) -> Option<bool> {
-        let k = usize::from((self.timing_word >> 1) & 63);
-        if !(1..53).contains(&k)
-            || usize::from(self.timing_word) != 2 * k + 512 * k.div_ceil(8)
-            || !(4..56).contains(&delta)
-            || (delta | 3) >= k
-        {
+        let k = usize::from(crate::period::ordinary(
+            self.adjacent_byte,
+            self.timing_word,
+        )?);
+        if !(4..56).contains(&delta) || (delta | 3) >= k {
             return None;
         }
         let nibble = self.slot_nibbles[delta / 4];

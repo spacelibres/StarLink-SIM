@@ -8,9 +8,9 @@ fn slot_layout_and_boundaries() {
     for len in [135, 163] {
         let mut record = vec![0; len];
         let p = len - 36;
-        record[p..p + 10].copy_from_slice(&[0xab, 32, 4, 0x21, 0x84, 0x30, 0, 0, 0, 0x10]);
+        record[p..p + 10].copy_from_slice(&[107, 32, 4, 0x21, 0x84, 0x30, 0, 0, 0, 0x10]);
         let mut a = AfterGround::read(&record).unwrap();
-        assert_eq!(a.adjacent_byte, 0xab);
+        assert_eq!(a.adjacent_byte, 107);
         assert_eq!(a.digits(), "12480300000001");
         assert_eq!(a.candidate(0), None);
         for i in 4..16 {
@@ -60,7 +60,35 @@ fn slot_observations() {
                 count[usize::from(bit)] += 1;
             }
         }
+        let periods = c
+            .atlas()
+            .map(|f| {
+                let t = &f.ofdm.clock;
+                t.after_ground.as_ref().unwrap().period(t.counter)
+            })
+            .collect::<Vec<_>>();
+        let ends = periods
+            .iter()
+            .filter_map(|r| r.boundary)
+            .collect::<BTreeSet<_>>();
+        let fits = |q| starlink_sim::period::fits(&periods, q);
+        let ordinary = periods.iter().filter(|r| r.boundary.is_some()).count();
+        assert_eq!(fits(adjacent >> 1), ordinary);
+        assert_eq!(
+            (2..=63)
+                .filter(|&q| fits(q) == ordinary)
+                .collect::<Vec<_>>(),
+            [adjacent >> 1]
+        );
+        if profile == Profile::Legacy {
+            assert_eq!(ends, [4380].into());
+            assert_eq!(ordinary, 18);
+        }
         if profile == Profile::Ut {
+            assert_eq!(ends, [6943, 6996].into());
+            assert_eq!(ordinary, 9);
+            assert_eq!(periods[1].state, starlink_sim::period::State::Reload);
+            assert_eq!(periods[2].delay_ms, Some(60.));
             use starlink_sim::ReferenceCheck::{Outside, Same};
             let u03 = c.atlas().nth(2).unwrap();
             let rows = c.beam_candidates(u03);

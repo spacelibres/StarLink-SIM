@@ -246,7 +246,7 @@
   "Reference changed": "Точка змінилася",
   "Beyond last frame": "За кінцем запису",
   "No match": "Немає пари",
-  "Adjacent byte": "Суміжний байт",
+  "Adjacent byte": "Байт / гіпотеза періоду",
   "Next candidate": "Наступний кадр",
   "No eligible slot": "Немає слотів",
   "Result": "Оцінка",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "Байти наступних кадрів.",
   "Raw bits [D]": "Біти [D]",
   "Value (byte)": "Байт",
-  "Delay": "Δt"
+  "Delay": "Δt",
+  "Countdown boundary": "Кінець відліку",
+  "Reload": "Скидання"
 }

@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, macos-15-intel, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +28,12 @@ jobs:
       - run: cargo test --locked --release
       - run: cargo test --locked --release --example sband
       - run: cargo build --locked --release
+      - name: Cross-build and verify Apple Silicon binary
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin
+          cargo build --release --locked --target aarch64-apple-darwin
+          test "$(lipo -archs target/aarch64-apple-darwin/release/starlink-sim)" = arm64
       - name: Verify annotated history and stage the desktop package
         if: github.event_name != 'pull_request'
         shell: bash
@@ -44,6 +50,11 @@ jobs:
           fi
           cargo test --locked --release --test release -- --ignored
           host=$(rustc -vV | sed -n 's/^host: //p')
+          binary=target/release/starlink-sim
+          if [[ "$RUNNER_OS" = macOS ]]; then
+            host=aarch64-apple-darwin
+            binary="target/$host/release/starlink-sim"
+          fi
           name="StarLink-SIM-$tag-$host"
           mkdir -p "$name/assets" dist
           cp README.md CHANGELOG.md "$name/"
@@ -53,7 +64,7 @@ jobs:
             cp target/release/starlink-sim.exe "$name/"
             7z a -tzip "dist/$name.zip" "$name"
           else
-            cp target/release/starlink-sim "$name/"
+            cp "$binary" "$name/"
             tar czf "dist/$name.tar.gz" "$name"
           fi
           echo "package=$name" >> "$GITHUB_OUTPUT"

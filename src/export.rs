@@ -767,6 +767,82 @@ fn history(out: &mut String, cs: &[Capture]) -> Result<()> {
     out.push_str("</table></div></details></section>");
     Ok(())
 }
+fn period_audit(out: &mut String, cs: &[Capture]) -> Result<()> {
+    use starlink_sim::period::{Period, State, archive, fits};
+    use std::collections::{BTreeMap, BTreeSet};
+    type Sources = BTreeMap<(&'static str, u64, u64, u8), Vec<(String, Period)>>;
+    let mut sources = Sources::new();
+    for c in cs {
+        for (i, f) in c.atlas().enumerate() {
+            let t = &f.ofdm.clock;
+            if let Some(a) = &t.after_ground {
+                let name = title(c.profile, i);
+                let source = if c.profile == starlink_sim::Profile::Ut {
+                    "UT"
+                } else {
+                    "Legacy"
+                };
+                sources
+                    .entry((source, u64::from(f.id), t.anchor_gps_s, a.adjacent_byte))
+                    .or_default()
+                    .push((format!("<a href='#{name}'>{name}</a>"), a.period(t.counter)));
+            }
+        }
+    }
+    for ((id, epoch, b), rows) in archive()? {
+        sources.insert(
+            ("LeoSOP", id.into(), epoch, b),
+            rows.into_iter().map(|r| ("—".into(), r)).collect(),
+        );
+    }
+    out.push_str("<h2 id='period'>Code 5 · 原始字节与倒计时边界 / Byte and countdown boundary</h2>
+    <p>展开一组查看每帧。B 右移一位得到候选周期 P（帧）。表中列出普通帧的 F + K 能同时对齐的所有周期 q（2–63，K &lt; q）。单个边界无法展示重复。LeoSOP 是独立归档。下方时隙表另列下一候选帧。</p>
+    <p lang='en'>Expand each group for individual frames. P = B &gt;&gt; 1 in frames. Test all q from 2 to 63 on the same ordinary rows, requiring K &lt; q and (F + K) mod q = 0. One boundary cannot show repetition. LeoSOP is a separate archive. Candidate slots follow below.</p>");
+    for ((source, id, epoch, b), entries) in sources {
+        let rows = entries.iter().map(|(_, r)| r.clone()).collect::<Vec<_>>();
+        let ends = rows.iter().filter_map(|r| r.boundary).collect::<Vec<_>>();
+        let distinct = ends.iter().collect::<BTreeSet<_>>();
+        let trials = (2..=63)
+            .filter(|&q| !ends.is_empty() && fits(&rows, q) == ends.len())
+            .map(|q| q.to_string())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let p = rows[0].period;
+        let label = p.map_or("—".into(), |v| v.to_string());
+        let hits = p.map_or(0, |v| fits(&rows, v));
+        write!(
+            out,
+            "<details><summary>{source} · ID {id}　B {b} → P {label}　对齐 / Aligned {hits}/{}　不同边界 / Distinct boundaries {}　q = {}</summary><p>GPS {epoch}　F + K ∈ {distinct:?}</p>",
+            ends.len(),
+            distinct.len(),
+            if trials.is_empty() { "—" } else { &trials }
+        )?;
+        out.push_str("<div class='wrap'><table><tr><th>帧 / Frame</th><th>F</th><th>B hex</th><th>W hex</th><th>F mod P</th><th>K</th><th>F + K</th><th>Δ ms</th><th>核对 / Check</th></tr>");
+        for (name, r) in entries {
+            let status = match r.state {
+                State::Inactive => "零字 / Zero",
+                State::Reload => "重载 / Reload",
+                State::Aligned => "对齐 / Aligned",
+                State::OffGrid => "未对齐 / Off grid",
+                State::Invalid => "未采用 / Excluded",
+            };
+            let fmt = |v: Option<u64>| v.map_or("—".into(), |n| n.to_string());
+            write!(
+                out,
+                "<tr><td>{name}</td><td>{}</td><td>{b:02X}</td><td>{:04X}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{status}</td></tr>",
+                r.counter,
+                r.word,
+                fmt(r.phase),
+                r.k,
+                fmt(r.boundary),
+                r.delay_ms.map_or("—".into(), |v| format!("{v:.2}"))
+            )?;
+        }
+        out.push_str("</table></div></details>");
+    }
+    Ok(())
+}
+
 fn slot_audit(out: &mut String, c: &Capture) -> std::fmt::Result {
     out.push_str("<details><summary>Code 5 · 未来波束分配候选 / Future beam allocation candidates</summary>
     <p>+0 是紧邻参考向量的原始字节。W 为小端计时字。每个十六进制数字代表一组，低半字节在先。只列同星、同时间锚、到达差在 0.05 帧内的后续实收帧。1 和 0 分列置位和清零，空列不代表静默。两种取余仅用于比较，不能推出小区编号或切换。</p>
@@ -871,6 +947,7 @@ pub fn export(path: &Path, cs: &[Capture]) -> Result<()> {
         env!("CARGO_PKG_VERSION")
     )?;
     out.push_str("<p>按文件采样时间排列。L 与 U 是文件内编号。按帧头与分配模式，L00–06 对应论文 R00–06，L07 对应 R16，L08–14 对应 R07–13，L15 对应 R17，L16–17 对应 R14–15。相同布局不能单独证明帧身份。横轴为时隙 s，纵轴为子载波 k。黑色为导频，白色为中心空载波，灰色为未采到 / Unobserved的资源。q 只数非导频载波。图中数字、星座与表格逐区对应。</p><p>每帧仅用 H1 的 228 个资源统一归一化。I 水平向右，Q 竖直向上。N 是预测资源数，n 是星座抽取点数。FEC 给出通过数与实际检查数，未采到 / Unobserved的码字不参与检查。<a href='https://arxiv.org/html/2610.29387v2#A1'>Liu 等，附录 A</a></p><p lang='en'>L and U use file order. L00–06 correspond to R00–06, L07 to R16, L08–14 to R07–13, L15 to R17 and L16–17 to R14–15 by pattern only. Horizontal slots, vertical carriers. Black pilots, white DC nulls, gray unobserved. Each frame uses one gain from 228 H1 samples. I points right and Q up. N is predicted size, n is plotted count. FEC counts passed/tested words.</p>");
+    period_audit(&mut out, cs)?;
     for c in cs.iter().rev() {
         write!(
             out,

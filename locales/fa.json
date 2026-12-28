@@ -246,7 +246,7 @@
   "Reference changed": "مرجع تغییر کرد",
   "Beyond last frame": "پس از آخرین فریم",
   "No match": "بدون تطابق",
-  "Adjacent byte": "بایت بعدی",
+  "Adjacent byte": "بایت / دورهٔ احتمالی",
   "Next candidate": "فریم احتمالی بعد",
   "No eligible slot": "بدون بازه مناسب",
   "Result": "نتیجه",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "بایت‌ها از فریم‌های بعدی هستند",
   "Raw bits [D]": "بیت‌ها [D]",
   "Value (byte)": "مقدار",
-  "Delay": "زمان"
+  "Delay": "زمان",
+  "Countdown boundary": "پایان شمارش",
+  "Reload": "بارگذاری"
 }

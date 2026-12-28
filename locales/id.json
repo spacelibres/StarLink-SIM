@@ -246,7 +246,7 @@
   "Reference changed": "Titik berubah",
   "Beyond last frame": "Lewat akhir",
   "No match": "Tanpa pasangan",
-  "Adjacent byte": "Bita berikut",
+  "Adjacent byte": "Bita / dugaan periode",
   "Next candidate": "Kandidat berikut",
   "No eligible slot": "Tidak ada slot valid",
   "Result": "Hasil",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "Bita dari bingkai selanjutnya.",
   "Raw bits [D]": "Bit mentah [D]",
   "Value (byte)": "Nilai",
-  "Delay": "Jeda"
+  "Delay": "Jeda",
+  "Countdown boundary": "Akhir hitung",
+  "Reload": "Muat ulang"
 }

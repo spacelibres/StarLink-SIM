@@ -246,7 +246,7 @@
   "Reference changed": "จุดเปลี่ยน",
   "Beyond last frame": "หลังเฟรมสุดท้าย",
   "No match": "ไม่พบคู่",
-  "Adjacent byte": "ไบต์ถัดไป",
+  "Adjacent byte": "ไบต์ / คาบที่เป็นไปได้",
   "Next candidate": "เฟรมถัดไป",
   "No eligible slot": "ไม่มีสล็อตที่เข้าเกณฑ์",
   "Result": "ผล",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "ไบต์จากเฟรมถัดไป",
   "Raw bits [D]": "บิตดิบ [D]",
   "Value (byte)": "ค่า",
-  "Delay": "เวลา"
+  "Delay": "เวลา",
+  "Countdown boundary": "สิ้นสุดการนับถอยหลัง",
+  "Reload": "โหลดใหม่"
 }

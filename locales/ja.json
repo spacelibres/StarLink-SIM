@@ -246,7 +246,7 @@
   "Reference changed": "基準点が変化",
   "Beyond last frame": "最終フレーム後",
   "No match": "対応なし",
-  "Adjacent byte": "直後のバイト",
+  "Adjacent byte": "バイト / 周期候補（フレーム）",
   "Next candidate": "次の候補",
   "No eligible slot": "候補スロットなし",
   "Result": "結果",
@@ -254,5 +254,7 @@
   "Bytes come from later frames.": "表のバイトは後続フレームの実測値。",
   "Raw bits [D]": "ビット表示 [D]",
   "Value (byte)": "観測値",
-  "Delay": "遅延"
+  "Delay": "遅延",
+  "Countdown boundary": "カウント終了",
+  "Reload": "再読込"
 }

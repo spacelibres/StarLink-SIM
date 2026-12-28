@@ -4,6 +4,7 @@ pub mod doppler;
 pub mod grid;
 pub mod m28;
 pub mod ofdm;
+pub mod period;
 pub mod records;
 pub mod sband;
 use anyhow::{Context, Result, ensure};

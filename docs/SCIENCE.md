@@ -42,7 +42,7 @@ IQ 模式以 N = 2048 的不重叠矩形窗执行复 FFT，零频居中，横轴
 
 ## 数学与软件验证
 
-Lean 4.7.0，Mathlib 固定到 [a45ae63](https://github.com/leanprover-community/mathlib4/tree/a45ae63747140c1b2cbad9d46f518015c047047a)。Downlink.lean 含 35 条定理或引理，涵盖单位复旋转、FFT 蝶形、给定列正交条件下的能量恒等式、条件频谱归一化、频率间隔、八路边界、采样时标、时长、峰值上界、高度门限、资源区间、时钟单位换算和频带功率求和。另证资源编号单射、帧格容量和减去共同基准不改变评分次序，并核对时隙索引唯一性和边界、记录算术与 S 波段时频边界。未证明具体 FFT 实现的正交性、浮点舍入。Rust 另测复单音、Parseval、原始录波、归档记录、时间轴、交互和版本。
+Lean 4.7.0，Mathlib 固定到 [a45ae63](https://github.com/leanprover-community/mathlib4/tree/a45ae63747140c1b2cbad9d46f518015c047047a)。Downlink.lean 含 37 条定理或引理，涵盖单位复旋转、FFT 蝶形、给定列正交条件下的能量恒等式、条件频谱归一化、频率间隔、八路边界、采样时标、时长、峰值上界、高度门限、资源区间、时钟单位换算和频带功率求和。另证奇数字节的整数除法和给定相位下的倒计时边界等式，字段解释由数据核对。另证资源编号单射、帧格容量和减去共同基准不改变评分次序，并核对时隙索引唯一性和边界、记录算术与 S 波段时频边界。未证明具体 FFT 实现的正交性、浮点舍入。Rust 另测复单音、Parseval、原始录波、归档记录、时间轴、交互和版本。
 
 VI 图标采用 [spacelibres/vi 原始 SVG](https://github.com/spacelibres/vi/blob/b9d766e3eb4dd8cef87d97f5792703ecab24a2b2/01-logos/icon-primary.svg)，Git blob e302e88cbe6e043b7bc0f1d7a369cebd645c1199。Aurora Jump 深色轨道与星球色。深色屏幕与通道色按参考界面适配。
 
@@ -66,4 +66,4 @@ For the centered complex FFT, N = 2048, disjoint rectangular windows give 6103 a
 
 The references above separate the 2048-point display FFT from the 1024-carrier protocol grid, distinguish clocks and frame periods, and document the UT supplement and its terms. GPS digits do not imply absolute timing accuracy. Literature and code coverage is selective. The VI icon matches the linked original and uses Aurora Jump dark colors.
 
-Lean 4.7.0 and Mathlib at the pinned revision check **35 theorems or lemmas** in `formal/Downlink.lean`. These include conditional energy identities, index and range bounds, timing units, power sums, slot uniqueness and bounds, record arithmetic and S-band interval and channel identities. Floating-point rounding is outside these proofs. Rust tests exercise tones, Parseval consistency, fixed captures, archives, interaction, timing and version history.
+Lean 4.7.0 and Mathlib at the pinned revision check **37 theorems or lemmas** in `formal/Downlink.lean`. These include conditional energy identities, index and range bounds, timing units, power sums, slot uniqueness and bounds, record arithmetic and S-band interval and channel identities. Two conditional arithmetic results cover odd-byte division and countdown boundaries given a phase. Their interpretation is tested separately. Floating-point rounding is outside these proofs. Rust tests exercise tones, Parseval consistency, fixed captures, archives, interaction, timing and version history.
