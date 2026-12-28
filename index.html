@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StarLink-SIM · spacelibre</title>
+<meta name="description" content="StarLink-SIM 离线录播分析软件。Desktop Ku-band frame inspection and UTC-indexed S-band replay for Windows, Linux and macOS.">
+<meta name="theme-color" content="#0D211D"><link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="app.css"><script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="container top">
+<a href="./"><img class="brand" src="horizontal.svg" alt="spacelibre"></a>
+<nav><a href="#download"><span lang="zh">下载</span><span lang="en">Downloads</span></a>
+<a href="#research"><span lang="zh">文档</span><span lang="en">Docs</span></a>
+<a class="repo" href="https://github.com/spacelibres/StarLink-SIM">GitHub ↗</a>
+<button id="language" type="button"><span lang="zh">English</span><span lang="en">中文</span></button></nav>
+</div></header>
+<main>
+<section class="canvas">
+<svg class="orbit" aria-hidden="true" viewBox="0 0 1600 820" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="line"><stop stop-color="#12D6B0" stop-opacity=".05"/><stop offset=".35" stop-color="#12D6B0" stop-opacity=".88"/><stop offset=".9" stop-color="#CE43EF" stop-opacity=".65"/><stop offset="1" stop-color="#CE43EF" stop-opacity=".08"/></linearGradient>
+<linearGradient id="wash"><stop stop-color="#12d6b0" stop-opacity="0"/><stop offset=".55" stop-color="#12d6b0" stop-opacity=".10"/><stop offset="1" stop-color="#ce43ef" stop-opacity=".01"/></linearGradient></defs>
+<g transform="rotate(-19 906 421)" fill="none" stroke="url(#line)">
+<ellipse cx="906" cy="421" rx="1060" ry="272" fill="url(#wash)"/>
+<ellipse cx="906" cy="421" rx="1060" ry="290" opacity=".42"/>
+<ellipse cx="906" cy="421" rx="1060" ry="326" opacity=".25"/>
+<ellipse cx="906" cy="421" rx="1060" ry="381" opacity=".17"/>
+</g></svg>
+<div class="container hero">
+<div class="intro">
+<a class="version" href="https://github.com/spacelibres/StarLink-SIM/releases/tag/v0.1.16"><i></i>v0.1.16 <b>/</b> RUST <b>/</b> DESKTOP</a>
+<h1>StarLink-<em>SIM</em></h1>
+<p lang="zh">逐帧查看 Ku 波段的 OFDM 资源与实测星座，按 UTC 回放 S 波段功率谱。录播留在本机。</p>
+<p lang="en">Inspect Ku-band OFDM grids and measured constellations frame by frame. Replay S-band spectra by UTC. Recordings stay on your computer.</p>
+<div class="cta"><a href="#download" class="primary"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.8"><path d="M10 1V13M5 8L10 13L15 8M2 12V18H18V12"/></svg><span lang="zh">下载桌面版</span><span lang="en">Get the app</span></a>
+<a href="https://github.com/spacelibres/StarLink-SIM#zh" data-en="https://github.com/spacelibres/StarLink-SIM#en"><span lang="zh">使用指南</span><span lang="en">User guide</span> ↗</a></div>
+</div>
+<figure>
+<button id="expand" type="button" aria-label="放大截图 / Enlarge"><img id="preview" src="grid.png" width="1440" height="810" alt="OFDM · U03"></button>
+<figcaption><div class="tabs">
+<button data-img="grid" aria-pressed="true"><span lang="zh">帧格</span><span lang="en">Grid</span></button>
+<button data-img="utc" aria-pressed="false"><span lang="zh">监测台</span><span lang="en">Monitor</span></button>
+<button data-img="slots" aria-pressed="false">Code 5</button>
+<button data-img="locale" aria-pressed="false"><span lang="zh">语言</span><span lang="en">Languages</span></button>
+</div><span class="count">01 / 04</span></figcaption>
+</figure></div></section>
+<section class="container section" id="download">
+<div class="head"><h2><span lang="zh">下载桌面版</span><span lang="en">Downloads</span></h2>
+<a href="https://github.com/spacelibres/StarLink-SIM/releases"><span lang="zh">全部版本</span><span lang="en">All releases</span> ↗</a></div>
+<div class="packages">
+<a href="https://github.com/spacelibres/StarLink-SIM/releases/download/v0.1.16/StarLink-SIM-v0.1.16-x86_64-pc-windows-msvc.zip"><strong>Windows</strong><small>x64　.zip</small><span>↓</span></a>
+<a href="https://github.com/spacelibres/StarLink-SIM/releases/download/v0.1.16/StarLink-SIM-v0.1.16-aarch64-apple-darwin.tar.gz"><strong>macOS</strong><small>Apple Silicon　.tar.gz</small><span>↓</span></a>
+<a href="https://github.com/spacelibres/StarLink-SIM/releases/download/v0.1.16/StarLink-SIM-v0.1.16-x86_64-unknown-linux-gnu.tar.gz"><strong>Linux</strong><small>x64 · GNU　.tar.gz</small><span>↓</span></a>
+</div>
+<p class="note" lang="zh">下载后请用 <a href="https://github.com/spacelibres/StarLink-SIM/releases/download/v0.1.16/SHA256SUMS">SHA256SUMS</a> 校验文件并解压。双击 Windows 程序，或在 Linux 和 Mac 的解压目录运行 <code>./starlink-sim</code>。程序未经发布者签名或 Apple 公证。按 F2 选择 23 个语言区域选项之一。</p>
+<p class="note" lang="en">Verify the archive with <a href="https://github.com/spacelibres/StarLink-SIM/releases/download/v0.1.16/SHA256SUMS">SHA256SUMS</a> and extract it. Open the Windows executable or run <code>./starlink-sim</code> on Linux and Mac. No publisher signature or Apple notarization. Press F2 to choose from 23 locales.</p>
+<p class="note" lang="zh">首次打开可直接体验演示视图。实测分析需要<a href="https://github.com/spacelibres/StarLink-SIM#inputs">单独准备数据和模型</a>。安装包中没有录播。</p>
+<p class="note" lang="en">Explore the demo immediately. For measurements, <a href="https://github.com/spacelibres/StarLink-SIM#inputs">get the inputs and models separately</a>. Packages contain no recordings.</p>
+</section>
+<section class="container section" id="research"><div class="head"><h2><span lang="zh">研究与复核</span><span lang="en">Research notes</span></h2><a href="https://github.com/spacelibres/StarLink-SIM#research"><span lang="zh">全部文档</span><span lang="en">All docs</span> ↗</a></div>
+<div class="refs"><a href="https://github.com/spacelibres/StarLink-SIM/blob/v0.1.16/docs/FRAME-GRID.md" data-en="https://github.com/spacelibres/StarLink-SIM/blob/v0.1.16/docs/FRAME-GRID.md#english"><small>01</small><span lang="zh">Ku 波段帧格与星座</span><span lang="en">Ku-band grids and constellations</span><span>↗</span></a>
+<a href="https://github.com/spacelibres/StarLink-SIM/blob/v0.1.16/docs/BROADCAST.md#slots" data-en="https://github.com/spacelibres/StarLink-SIM/blob/v0.1.16/docs/BROADCAST.md#slot-checks"><small>02</small><span lang="zh">Code 5 时隙候选与逐帧核对</span><span lang="en">Code 5 slot candidates and observations</span><span>↗</span></a>
+<a href="https://github.com/spacelibres/StarLink-SIM/blob/v0.1.16/docs/SBAND.md" data-en="https://github.com/spacelibres/StarLink-SIM/blob/v0.1.16/docs/SBAND.md#english"><small>03</small><span lang="zh">S 波段 UTC 回放</span><span lang="en">S-band replay by UTC</span><span>↗</span></a>
+<a href="https://github.com/spacelibres/StarLink-SIM/blob/v0.1.16/docs/SCIENCE.md" data-en="https://github.com/spacelibres/StarLink-SIM/blob/v0.1.16/docs/SCIENCE.md#english"><small>04</small><span lang="zh">数据来源与数学验证</span><span lang="en">Input provenance and formal checks</span><span>↗</span></a></div></section>
+</main>
+<footer><div class="container"><strong>spacelibre &nbsp; / &nbsp; StarLink-SIM</strong> · <a href="https://github.com/spacelibres/StarLink-SIM/tree/gh-pages"><span lang="zh">网站源码</span><span lang="en">Site source</span></a>
+<p lang="zh">本项目由 spacelibre 独立开发，与 SpaceX 无隶属关系。前三张截图使用 UT 公开录播生成，图中数值仅对应各自的观测窗口。</p>
+<p lang="en">An independent spacelibre project, unaffiliated with SpaceX. The first three screenshots visualize UT data from specific observation windows.</p>
+<a href="https://doi.org/10.5281/zenodo.21404931">W. Qin, M. L. Psiaki, J. R. Bowman &amp; T. E. Humphreys (2026)</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></footer>
+<dialog><button id="close" aria-label="关闭 / Close">×</button><img alt=""></dialog>
+</body></html>
