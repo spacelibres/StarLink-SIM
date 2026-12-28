@@ -108,4 +108,27 @@ theorem prefix_comparison (a b baseline : ℝ) :
     a ≤ b ↔ a - baseline ≤ b - baseline := by
   constructor <;> intro h <;> linarith
 
+-- A 12-bit descriptor consists of a positive length and its end bit.
+theorem descriptor_unique (m n a b : ℕ) (ha : a ≤ 1) (hb : b ≤ 1)
+    (h : 2 * m + a = 2 * n + b) : m = n ∧ a = b := by
+  have eq : m = n := by
+    rcases lt_trichotomy m n with hlt | heq | hgt
+    · have hs : m + 1 ≤ n := hlt
+      linarith
+    · exact heq
+    · have hs : n + 1 ≤ m := hgt
+      linarith
+  exact ⟨eq, by rw [eq] at h; exact Nat.add_left_cancel h⟩
+
+-- Two consecutive positive children are disjoint and bounded.
+theorem children_bounded (base prior m n rest capacity : ℕ)
+    (hm : 0 < m) (hn : 0 < n)
+    (h : base + prior + m + n + rest ≤ capacity) :
+    base + prior < base + prior + m ∧
+    base + prior + m < base + prior + m + n ∧
+    base + prior + m + n ≤ capacity := by
+  constructor
+  · exact Nat.lt_add_of_pos_right hm
+  · exact ⟨Nat.lt_add_of_pos_right hn, le_trans (Nat.le_add_right _ _) h⟩
+
 end Downlink

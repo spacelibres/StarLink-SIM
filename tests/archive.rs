@@ -190,3 +190,115 @@ fn liu_atlas() {
         [9, 16, 15]
     );
 }
+
+#[test]
+#[ignore = "requires the two verified IQ captures"]
+fn byte_boundaries() {
+    for (source, fixture, n, records, children, bytes) in [
+        (
+            Profile::Legacy,
+            include_str!("e380.jsonl"),
+            32,
+            36,
+            348,
+            422000,
+        ),
+        (
+            Profile::Ut,
+            include_str!("e311-boundaries.jsonl"),
+            9,
+            133,
+            880,
+            1058720,
+        ),
+    ] {
+        let capture = load(Path::new("data"), source, false).unwrap();
+        let rows: Vec<Value> = fixture
+            .lines()
+            .map(|s| serde_json::from_str(s).unwrap())
+            .collect();
+        assert_eq!(rows.len(), n);
+        let mut matched = BTreeSet::new();
+        let mut totals = (0, 0, 0, 0, 0);
+        for (i, f) in capture.atlas().enumerate() {
+            let frame = i as i64 - i64::from(source == Profile::Legacy);
+            let span = f.control.control_span.as_ref().unwrap();
+            assert_eq!(Some(span.first_bytes), f.ofdm.clock.record_bytes);
+            assert_eq!(
+                span.next_marker,
+                f.control.directory.as_ref().unwrap().length + span.first_bytes
+            );
+            assert!(span.optional.is_some());
+            for a in &f.ofdm.allocations {
+                let l = &a.layout;
+                assert_eq!(l.negative_hits, 0);
+                assert_eq!(l.expected, a.words * a.systematic_bits / 8);
+                totals.2 += l.verified_prefix;
+                if l.verified_prefix < l.expected {
+                    assert_eq!((source, i), (Profile::Ut, 9));
+                    assert!(l.zero_tail.is_none() && l.records.is_empty());
+                    if a.mcs == 66 {
+                        assert_eq!(l.verified_prefix, 9216);
+                        assert_eq!(l.prefix_candidates.len(), 1);
+                        let candidate = &l.prefix_candidates[0];
+                        assert_eq!(
+                            (candidate.start, candidate.stop, candidate.type_hex.as_str()),
+                            (88, 156, "90")
+                        );
+                        assert_eq!(l.directory.as_ref().unwrap().length, 88);
+                    } else {
+                        assert_eq!(l.verified_prefix, 0)
+                    }
+                    continue;
+                }
+                assert!(l.prefix_candidates.is_empty());
+                totals.3 += 1;
+                totals.4 += usize::from(l.complemented);
+                let dir = l.directory.as_ref().map_or(0, |d| d.length);
+                let mut offset = dir;
+                for r in &l.records {
+                    assert_eq!(r.start, offset);
+                    assert_eq!(
+                        r.header_bytes,
+                        (20 + 12 * r.child_lengths.len()).div_ceil(8)
+                    );
+                    assert_eq!(r.header_padding.unwrap_or(0), 0);
+                    offset += r.header_bytes;
+                    for (&start, &len) in r.child_starts.iter().zip(&r.child_lengths) {
+                        assert_eq!(start, offset);
+                        assert!((1..=2047).contains(&len));
+                        offset += len;
+                        totals.1 += 1;
+                    }
+                    assert_eq!(offset, r.stop);
+                    totals.0 += 1;
+                }
+                assert_eq!(offset + l.zero_tail.unwrap(), l.expected);
+                if source == Profile::Legacy && a.mcs == 5 {
+                    assert_eq!((dir, l.zero_tail), (8, Some(120)));
+                }
+                if let Some(e) = rows
+                    .iter()
+                    .find(|e| e["frame"] == frame && e["resource"] == a.start)
+                {
+                    assert!(matched.insert((frame, a.start)));
+                    assert_eq!(e["mcs"], a.mcs);
+                    assert_eq!(e["words"], a.words);
+                    assert_eq!(e["records"], json!(l.records));
+                    assert_eq!(e["tail"], json!(l.zero_tail));
+                    if source == Profile::Legacy {
+                        assert_eq!(e["directory"], dir);
+                        assert_eq!(e["sha"], json!(l.system_bytes_sha256));
+                    }
+                }
+            }
+        }
+        assert_eq!(matched.len(), n);
+        let (closed, inverted) = if source == Profile::Legacy {
+            (34, 6)
+        } else {
+            (43, 0)
+        };
+        assert_eq!(totals, (records, children, bytes, closed, inverted));
+    }
+}

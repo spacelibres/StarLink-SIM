@@ -1,8 +1,10 @@
-# spacelibre · Starlink Sim 0.1.5
+# spacelibre · Starlink Sim 0.1.6
 
 Rust 桌面回放工具。Windows 本地包中双击 `starlink-sim.exe`。保留同目录的 `data`。不连接 SDR，不需要联网，不发送数据。
 
 **双击启动默认打开逐帧图，按 G 返回监测台。** 两份宽带录波齐全时，默认选中 480 MS/s 的 L02。用 M 换文件，左右键切帧，上下键选区域。点击帧格查看实测 I/Q，方括号键逐个资源移动，Z 放大，D 切换幅度，空格逐帧展示。查看 [逐区解释与论文核对](docs/FRAME-GRID.md)。
+
+**查看字节结构**　选中广播控制或 H2 分配区按 B，使用 Page Up / Page Down 翻页。可检查目录、记录头、子段、零尾与缺失范围。离线图册每帧下方可展开各区。参阅 [字节收支、复核与未知项](docs/BYTE-LAYOUT.md)。
 
 **八路复用**　 奇数通道读取 250 MS/s，偶数通道读取 480 MS/s，各自相隔四分之一段录波。功率、频谱、星座和时间来自样点。两台接收机不共时，不能用这八个窗口统计同时在视卫星。底部 H2 数量按原始录波去重。详见 [OFDM 核验与限制](docs/OFDM.md)。
 
@@ -21,9 +23,9 @@ Rust 桌面回放工具。Windows 本地包中双击 `starlink-sim.exe`。保留
 | L 或顶部语言 | 简体中文、English、Español |
 | F11 / Esc | 切换或退出全屏 |
 
-**English** — G switches the grid and monitor. On the grid, M switches captures, arrows select frames and regions, D shows magnitude and Z zooms. Eight views repeat two unsynchronized sources. M cycles through replay, video simulation and individual IQ files. O switches state and OFDM. Click a resource row to pause and inspect it. Space resumes, L changes language. Only video simulation has synthetic power and counters.
+**English** — B shows byte boundaries for control and allocations. Page Up and Page Down change pages. G switches the grid and monitor. On the grid, M switches captures, arrows select frames and regions, D shows magnitude and Z zooms. Eight views repeat two unsynchronized sources. M cycles through replay, video simulation and individual IQ files. O switches state and OFDM. Click a resource row to pause and inspect it. Space resumes, L changes language. Only video simulation has synthetic power and counters.
 
-**Español** — G cambia entre mapa y monitor. M cambia la captura, las flechas eligen trama y zona, D muestra amplitud y Z amplía. Ocho vistas reutilizan dos fuentes sin sincronía. M alterna entre vistas, simulación de vídeo e IQ individual. O cambia entre estado y OFDM. Seleccione una fila para pausar e inspeccionar la asignación. Espacio reanuda y L cambia el idioma. Solo la simulación usa potencia y contadores sintéticos.
+**Español** — B muestra los límites de control y asignaciones. Re Pág y Av Pág cambian la página. G cambia entre mapa y monitor. M cambia la captura, las flechas eligen trama y zona, D muestra amplitud y Z amplía. Ocho vistas reutilizan dos fuentes sin sincronía. M alterna entre vistas, simulación de vídeo e IQ individual. O cambia entre estado y OFDM. Seleccione una fila para pausar e inspeccionar la asignación. Espacio reanuda y L cambia el idioma. Solo la simulación usa potencia y contadores sintéticos.
 
 ## 构建与复现
 
@@ -38,7 +40,7 @@ cargo run --locked --release -- --data data --source 250 --time 28.6 --paused --
 cargo run --locked --release -- --data data --rebuild --report iq-report.json
 ```
 
-`--time` 的单位仅在视频仿真（用 --video 启动）中为秒，其余均为毫秒。--ofdm --allocation 2 选择 OFDM 的第 2 行。指定报告路径须为新文件。仅 `--report` 可以使用经过散列核验的索引，`--rebuild` 从原始样点重新解码并写索引，可能需要约一分钟。报告的 GPS 时间保存为十进制字符串。可用 `--shot view.png --time 15.4 --width 1280` 输出静帧，宽度按系统逻辑像素指定。
+`--time` 的单位仅在视频仿真（用 --video 启动）中为秒，其余均为毫秒。--ofdm --allocation 2 选择 OFDM 的第 2 行。指定报告路径须为新文件。仅 `--report` 可以使用经过散列核验的索引，`--rebuild` 从原始样点重新解码并写索引，耗时视处理器而定。报告的 GPS 时间保存为十进制字符串。可用 `--shot view.png --time 15.4 --width 1280` 输出静帧，宽度按系统逻辑像素指定。
 
 ## 数据
 

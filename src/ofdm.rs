@@ -121,6 +121,7 @@ pub struct Allocation {
     pub resources_per_word: usize,
     pub coded_bits: usize,
     pub systematic_bits: usize,
+    pub layout: crate::records::Layout,
     pub checks: Vec<Check>,
     pub points: Vec<[f32; 2]>,
     pub nearest_rms: Option<f64>,
@@ -423,7 +424,7 @@ pub fn decode(
             crossfit(&mut x, start, &a, false);
         }
         let g = &model.graphs[&f.hash];
-        let (mut checks, decisions): (Vec<_>, Vec<_>) = x
+        let (mut checks, mut decisions): (Vec<_>, Vec<_>) = x
             .chunks_exact(width)
             .map(|chunk| g.check(metrics(chunk, &a, b, f.n)))
             .unzip();
@@ -452,8 +453,9 @@ pub fn decode(
                         *y *= p / v;
                     }
                 }
-                let (retry, _) = g.check(metrics(&trial, &a, b, f.n));
+                let (retry, corrected) = g.check(metrics(&trial, &a, b, f.n));
                 x[i * width..(i + 1) * width].copy_from_slice(&trial);
+                decisions[i] = corrected;
                 let first = std::mem::replace(check, retry);
                 check.first_attempt = Some(Box::new(first));
             }
@@ -473,6 +475,12 @@ pub fn decode(
             .collect();
 
         allocations.push(Allocation {
+            layout: crate::records::allocation(
+                &decisions,
+                count,
+                f.k,
+                g.rows.iter().all(|row| row.len() % 2 == 0),
+            ),
             mcs,
             modulation,
             words: count,

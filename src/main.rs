@@ -53,7 +53,7 @@ impl App {
             })
             .map_or(0, |i| i + 1);
         let eight = captures.len() == 2 && source == 0 && !flag("--video");
-        let grid = flag("--grid") || arg("--frame").is_some();
+        let grid = flag("--grid") || flag("--records") || arg("--frame").is_some();
         let grid_source = source
             .checked_sub(1)
             .unwrap_or_else(|| captures.len().saturating_sub(1));
@@ -766,7 +766,7 @@ fn main() -> anyhow::Result<()> {
             "edge":"separate from replay counts, Legacy leading PSS incomplete, UT last body truncated",
             "signal_ends":"Legacy onset by Eq. 17, nu=[0.01,0.02,0.04], fixed point (1+i)/sqrt(2)",
             "periodic":"UT E067 signed period 60, independent phase test before refinement",
-            "iq":"v3.bin interleaved little-endian f32 I/Q, states in order followed by edge, observed pairs each"},
+            "iq":"v4.bin interleaved little-endian f32 I/Q, states in order followed by edge, observed pairs each"},
             "virtual_lanes":if captures.len()==2 {(0..8).map(|i|{
                 let(c,ms)=replay::cursor(&captures,i,0.);
                 serde_json::json!({"lane":i+1,"source":c.profile.spec().0,"offset_ms":ms,"period_ms":c.duration_ms})
@@ -775,6 +775,8 @@ fn main() -> anyhow::Result<()> {
             "intervals":"non-pilot resources, zero-based [start,stop)",
             "tail_db_re_h1":"mean equalized power in unmapped suffix relative to mean H1 MCS5 power, dB",
             "fec":"zero syndrome only, not application data validation",
+            "layout":"Offsets in PN15-normalized systematic bytes per allocation. Zero-based, stop exclusive. Null zero_tail means no verified closure. No child contents.",
+            "negative_hits":"H2 wrong phase or omitted PN15 directory or closure hits",
             "codeword_sha256":"transmitted bits packed LSB first per byte",
             "shifted_failed":"unsatisfied rows after rotating final decisions left one bit",
             "nearest_rms":"RMS distance to nearest ideal point, decision directed"},"xyz":"ECEF m","velocity":"ECEF m/s",
@@ -795,7 +797,7 @@ fn main() -> anyhow::Result<()> {
             "requested IQ capture missing"
         );
     }
-    if flag("--grid") || flag("--frame") {
+    if flag("--grid") || flag("--records") || flag("--frame") {
         let c = captures
             .iter()
             .rev()

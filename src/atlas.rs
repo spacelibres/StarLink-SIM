@@ -14,6 +14,9 @@ pub struct Atlas {
     frame: usize,
     region: usize,
     focus: Option<usize>,
+    active: (usize, usize, usize),
+    page: usize,
+    records: bool,
     zoom: bool,
     magnitude: bool,
     running: bool,
@@ -30,6 +33,9 @@ impl Atlas {
                 .and_then(|s| s.parse::<usize>().ok())
                 .unwrap_or(4)
                 .saturating_sub(1),
+            active: (0, 0, 0),
+            page: 0,
+            records: crate::flag("--records"),
             zoom: false,
             focus: None,
             magnitude: false,
@@ -116,8 +122,8 @@ fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
     let title = match r.kind {
         Kind::H1 => d.l("第一头部", "First header", "Primera cabecera"),
         Kind::H2 => d.l("第二头部", "Second header", "Segunda cabecera"),
-        Kind::Control => d.l("广播控制区", "Broadcast control", "Control de difusión"),
-        Kind::Allocation(_) => d.l("码字分配区", "Codeword allocation", "Bloque asignado"),
+        Kind::Control => d.l("广播控制", "Control", "Control"),
+        Kind::Allocation(_) => d.l("码字分配", "Block", "Bloque"),
         Kind::Suffix => d.l("帧尾候选", "Candidate suffix", "Cola candidata"),
     };
     d.txt(
@@ -516,6 +522,220 @@ fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
             )
         },
     );
+}
+
+fn show_records(
+    d: &Canvas,
+    f: &Frame,
+    id: usize,
+    l: &starlink_sim::records::Layout,
+    page: &mut usize,
+    step: i32,
+) {
+    let r = &f.grid.regions[id];
+    let x = 1356.;
+    let control = r.kind == Kind::Control;
+    d.block(1336., 144., 568., 873., PANEL);
+    d.block(x, 162., 7., 30., color(r.kind));
+    d.txt(
+        x + 20.,
+        177.,
+        25.,
+        FG,
+        format!(
+            "{:02}   {}   /   {}",
+            id + 1,
+            r.label(&f.ofdm),
+            d.l("字节结构", "Byte layout", "Estructura")
+        ),
+    );
+    d.txt(
+        x,
+        232.,
+        19.,
+        DIM,
+        d.l(
+            "连续通过校验的系统字节 / 预计容量",
+            "Verified prefix / capacity in bytes",
+            "Prefijo verificado / capacidad en bytes",
+        ),
+    );
+    d.num(
+        x,
+        273.,
+        29.,
+        FG,
+        format!("{} / {} B", l.verified_prefix, l.expected),
+    );
+    let mut rows = vec![];
+    let mut dir = "—".to_string();
+    if let Some(h) = &l.directory {
+        dir = format!("{} B", h.length);
+        rows.push((MINT, "CRC24".to_string(), 0, h.length));
+        if let Some(entries) = &h.entries {
+            for &(off, tag) in entries {
+                rows.push((
+                    DIM,
+                    format!("  tag {tag}"),
+                    off,
+                    off + if tag == 3 { 5 } else { 2 },
+                ));
+            }
+        }
+        if let Some(span) = &l.control_span {
+            rows.push((FG, "M5".into(), h.length, span.next_marker));
+            if let Some(items) = span.optional {
+                for (i, (tag, id)) in items.into_iter().enumerate() {
+                    let at = h.length + 66 + 7 * i;
+                    rows.push((MINT, format!(" {tag:02X} {id:05}"), at, at + 7));
+                }
+            }
+            rows.push((FG, "08 5D".into(), span.next_marker, span.next_marker + 2));
+            if span.next_marker + 2 < l.verified_prefix {
+                rows.push((GOLD, "?".into(), span.next_marker + 2, l.verified_prefix))
+            }
+        }
+    }
+    let mut children = 0;
+    for rec in l.records.iter().chain(&l.prefix_candidates) {
+        children += rec.child_lengths.len();
+        rows.push((
+            color(r.kind),
+            format!("0x{} +{}", rec.type_hex.to_uppercase(), rec.header_bytes),
+            rec.start,
+            rec.stop,
+        ));
+        for (i, (&start, &n)) in rec.child_starts.iter().zip(&rec.child_lengths).enumerate() {
+            rows.push((FG, format!("  #{:02}", i + 1), start, start + n));
+        }
+    }
+    d.num(x, 320., 20., MINT, format!("CRC24  {dir}"));
+    let tail = l.zero_tail.map_or("—".into(), |v| v.to_string());
+    let status = if l.verified_prefix < l.expected {
+        d.l(
+            "采样或校验不完整",
+            "Incomplete observation",
+            "Observación incompleta",
+        )
+    } else if control {
+        d.l("广播控制", "Broadcast control", "Control de difusión")
+    } else if l.zero_tail.is_some() {
+        d.l("记录边界闭合", "Boundaries verified", "Límites verificados")
+    } else {
+        d.l("未确认完整边界", "Open boundaries", "Límites sin confirmar")
+    };
+    d.txt(
+        x,
+        366.,
+        22.,
+        if control || l.zero_tail.is_some() {
+            MINT
+        } else {
+            GOLD
+        },
+        status,
+    );
+    if !control && l.zero_tail.is_some() {
+        d.num(
+            x + 300.,
+            366.,
+            19.,
+            FG,
+            format!(
+                "{}  {} {tail} B",
+                if l.complemented { "INV" } else { "STD" },
+                d.l("零尾", "zeros", "ceros")
+            ),
+        );
+    }
+    let label = if !l.prefix_candidates.is_empty() {
+        d.l(
+            "候选记录 / 子段",
+            "Candidates / children",
+            "Candidatos / partes",
+        )
+    } else {
+        d.l(
+            "外层记录 / 子段",
+            "Records / children",
+            "Registros / partes",
+        )
+    };
+    if !control {
+        d.txt(
+            x,
+            410.,
+            20.,
+            FG,
+            format!(
+                "{label}    {} / {children}",
+                l.records.len() + l.prefix_candidates.len()
+            ),
+        )
+    } else {
+        d.num(x, 410., 20., FG, format!("ID {}   GPS {}", f.id, f.gps))
+    }
+    d.block(x, 446., 528., 42., PLOT);
+    d.txt(x + 10., 467., 19., DIM, d.l("层级", "Level", "Nivel"));
+    d.num(x + 176., 467., 19., DIM, "[start, stop)");
+    d.num(x + 448., 467., 19., DIM, "bytes");
+    let pages = rows.len().div_ceil(10).max(1);
+    *page = ((*page).min(pages - 1) as i32 + step).rem_euclid(pages as i32) as usize;
+    for (i, (c, name, a, b)) in rows.iter().skip(10 * *page).take(10).enumerate() {
+        let y = 510. + i as f32 * 36.;
+        d.num(x + 8., y, 20., *c, name);
+        d.num(x + 146., y, 20., *c, format!("[{a:6}, {b:6})"));
+        d.num(x + 434., y, 20., *c, format!("{:6}", b - a));
+    }
+    if rows.is_empty() {
+        d.mid(
+            1620.,
+            655.,
+            21.,
+            DIM,
+            d.l(
+                "无已验证的记录",
+                "No verified records",
+                "Sin registros verificados",
+            ),
+        )
+    }
+    d.line(x, 862., 1884., 862., 1., GRID);
+    d.txt(
+        x,
+        895.,
+        18.,
+        DIM,
+        if control {
+            d.l(
+                "可选条目显示标签和编号。",
+                "Optional rows show tag and ID.",
+                "Filas opcionales con etiqueta e ID.",
+            )
+        } else {
+            d.l(
+                "偏移从 0 开始，+ 为头长，# 为子段。",
+                "Zero-based offsets. + header bytes, # child.",
+                "Desde cero. + cabecera en bytes, # parte.",
+            )
+        },
+    );
+    d.txt(
+        x,
+        930.,
+        18.,
+        GOLD,
+        d.l(
+            "边界不能确定业务含义。",
+            "Service semantics remain unknown.",
+            "Servicio sin identificar.",
+        ),
+    );
+    for (x, t) in [(1356., "‹"), (1560., "›")] {
+        d.block(x, 955., 60., 45., GRID);
+        d.mid(x + 30., 978., 29., MINT, t)
+    }
+    d.mid(1488., 978., 21., FG, format!("{} / {pages}", *page + 1));
 }
 
 impl App {
@@ -939,7 +1159,49 @@ impl App {
                 )
             }
         }
-        inspect(d, f, state.region, state.focus);
+        let layout = match g.regions[state.region].kind {
+            Kind::Control => Some(&f.control),
+            Kind::Allocation(i) => Some(&f.ofdm.allocations[i].layout),
+            _ => None,
+        };
+        let active = (state.source, state.frame, state.region);
+        if state.active != active {
+            state.active = active;
+            state.page = 0
+        }
+        if let Some(l) = layout {
+            let y = if state.records { 955. } else { 154. };
+            if button("records", 1660., y, 220., 45.) || key(Key::B) {
+                state.records = !state.records;
+                state.running = false
+            }
+            let (y, label) = if state.records {
+                let next = key(Key::PageDown) || button("next", 1560., 955., 60., 45.);
+                let prev = key(Key::PageUp) || button("prev", 1356., 955., 60., 45.);
+                show_records(
+                    d,
+                    f,
+                    state.region,
+                    l,
+                    &mut state.page,
+                    i32::from(next) - i32::from(prev),
+                );
+                (
+                    955.,
+                    d.l("星座图  [B]", "Scatter  [B]", "Constelación  [B]"),
+                )
+            } else {
+                inspect(d, f, state.region, state.focus);
+                (
+                    154.,
+                    d.l("字节结构  [B]", "Byte layout  [B]", "Estructura  [B]"),
+                )
+            };
+            d.block(1660., y, 220., 45., GRID);
+            d.mid(1770., y + 23., 20., MINT, label);
+        } else {
+            inspect(d, f, state.region, state.focus)
+        }
         let note = if f.time_ms < 0. {
             d.l(
                 "* PSS 起点外推，帧体完整",

@@ -1,5 +1,6 @@
 pub mod grid;
 pub mod ofdm;
+pub mod records;
 use anyhow::{Context, Result, ensure};
 use leosop::{
     core::coordinates::ecef_to_geodetic,
@@ -48,6 +49,7 @@ pub struct Frame {
     pub cfo_hz: f64,
     pub sampling_scale: f64,
     pub ofdm: ofdm::Physical,
+    pub control: records::Layout,
     pub grid: grid::Grid,
 }
 pub struct Capture {
@@ -91,6 +93,7 @@ pub fn analyze(iq: &[C], full_scale: f64) -> (Vec<Vec<f32>>, Vec<f32>) {
 // Only report a unique candidate on the WGS84 surface.
 struct Calibration {
     ground: Option<[f64; 2]>,
+    layout: records::Layout,
     gain: Vec<C>,
     clock: ofdm::Clock,
 }
@@ -134,7 +137,13 @@ fn calibrate(h: &frontend::H1Result, q: u32, dir: usize) -> Result<Calibration> 
         *g /= n;
         ensure!(g.norm() > 0.1, "weak calibration");
     }
+    let layout = records::control(&bytes);
+    ensure!(
+        layout.directory.as_ref().is_some_and(|d| d.length == dir),
+        "control directory"
+    );
     Ok(Calibration {
+        layout,
         ground: unique.map(|v| v.0),
         gain,
         clock: ofdm::clock(&bytes[dir..], unique.map(|v| v.1))?,
@@ -177,6 +186,7 @@ fn frame(
         reference.clock,
     )?;
     Ok(Frame {
+        control: reference.layout,
         grid: grid::Grid::build(&h, &ofdm, ut)?,
         ofdm,
         time_ms: epoch / 480000.,
@@ -234,14 +244,14 @@ pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
         format!("{:x}", digest.finalize()) == hash,
         "SHA-256 mismatch {name}"
     );
-    let cache = root.join(format!("{name}.v3.json"));
-    let side = root.join(format!("{name}.v3.bin"));
+    let cache = root.join(format!("{name}.v4.json"));
+    let side = root.join(format!("{name}.v4.bin"));
     let mut edge = None;
     let mut frames = vec![];
     let mut rejected = vec![];
     let expected = match profile {
-        Profile::Ut => "5bff238acd902a86fb970c67158542c339dc7a9b836f5e485dab0a1e79823994",
-        Profile::Legacy => "2eb3ce2af9405715f65465b1250d7996dbeddbfd1a5400c5c8819cc6d23a9e6d",
+        Profile::Ut => "0d6e098e0c5f0536e2b45ed6dd9b434b67500e6b97d889beadaaa31ed503a69c",
+        Profile::Legacy => "d07e22c8454559b14cd4d74b5d9f18a0bffd629eb3089b6f08636041b6f1abb2",
     };
     let saved = fs::read(&cache).unwrap_or_default();
     let mut fresh = true;

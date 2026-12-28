@@ -14,6 +14,7 @@ body{max-width:1480px;margin:auto;padding:24px}
 nav,header,.caption{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 header svg{height:48px;width:48px;margin-right:10px}
 a{color:#89f5d9;text-decoration:none} a:hover,a:focus{color:white;background:#365375}
+summary{cursor:pointer;padding:8px;color:#89f5d9} details{border-bottom:1px solid #344a62}summary:hover{background:#23324b}
 nav a,.top{padding:6px 10px;background:#23324b;border-radius:4px}
 article{margin:24px 0 56px;border-top:1px solid #465d75;padding-top:16px;scroll-margin:8px;}
 h1,h2{font-size:24px;margin:0 16px 0 0}
@@ -227,7 +228,99 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64) -> std::fmt::Result {
             r.stop - r.start
         )?;
     }
-    s.push_str("</table></div></article>");
+    s.push_str("</table></div><h3>系统字节结构</h3><p>偏移从每个区的 0 开始，右端不计入。# 为子段，记录标签的业务含义待证。展开各区查看边界。</p>");
+    for (index, region) in g.regions.iter().enumerate() {
+        let l = match region.kind {
+            Kind::Control => &f.control,
+            Kind::Allocation(i) => &p.allocations[i].layout,
+            _ => continue,
+        };
+        let status = if region.kind == Kind::Control {
+            "广播控制".to_owned()
+        } else if let Some(n) = l.zero_tail {
+            format!(
+                "{} 条记录 · {} 个子段 · 零尾 {n} B{}",
+                l.records.len(),
+                l.records
+                    .iter()
+                    .map(|r| r.child_starts.len())
+                    .sum::<usize>(),
+                if l.complemented {
+                    " · 互补极性"
+                } else {
+                    ""
+                }
+            )
+        } else if l.verified_prefix < l.expected {
+            "观测或校验不完整".into()
+        } else {
+            "边界未确认".into()
+        };
+        write!(
+            s,
+            "<details><summary>{:02}　{}　已验证前缀 {} / {} B　{status}</summary>",
+            index + 1,
+            region.label(p),
+            l.verified_prefix,
+            l.expected
+        )?;
+        if let Some(h) = &l.directory {
+            write!(s, "<p>目录 [0, {})　CRC24 通过", h.length)?;
+            if let Some(entries) = &h.entries {
+                for (at, tag) in entries {
+                    write!(s, "　标签 {tag} @ {at}")?;
+                }
+            }
+            if let Some(span) = &l.control_span {
+                write!(
+                    s,
+                    "　首记录 [{}, {})　08 5D 标记 @ {}",
+                    h.length, span.next_marker, span.next_marker
+                )?;
+                write!(
+                    s,
+                    "　后续未归类 {} B",
+                    l.verified_prefix - span.next_marker - 2
+                )?;
+                if let Some(items) = span.optional {
+                    for (i, (tag, id)) in items.into_iter().enumerate() {
+                        let at = h.length + 66 + 7 * i;
+                        write!(
+                            s,
+                            "<br>可选条目 {}　[{at}, {})　标签 {tag:02X}　编号 {id}",
+                            i + 1,
+                            at + 7
+                        )?;
+                    }
+                }
+            }
+            s.push_str("</p>");
+        }
+        if !l.prefix_candidates.is_empty() {
+            s.push_str("<strong>以下为前缀候选，缺少尾部观测，未计入闭合记录。</strong>")
+        }
+        if !l.records.is_empty() || !l.prefix_candidates.is_empty() {
+            s.push_str("<table><tr><th>标签</th><th>记录范围</th><th>头长 B</th><th>低四位</th><th>子段范围与字节数</th></tr>");
+            for rec in l.records.iter().chain(&l.prefix_candidates) {
+                write!(
+                    s,
+                    "<tr><td>0x{}</td><td>[{}, {})</td><td>{}</td><td>{}</td><td>",
+                    rec.type_hex,
+                    rec.start,
+                    rec.stop,
+                    rec.header_bytes,
+                    rec.first_length_low_nibble
+                )?;
+                for (i, (&a, &n)) in rec.child_starts.iter().zip(&rec.child_lengths).enumerate() {
+                    write!(s, "<code>#{} [{a}, {})　{n} B</code><br>", i + 1, a + n)?;
+                }
+                s.push_str("</td></tr>");
+            }
+            s.push_str("</table>");
+        }
+        s.push_str("</details>");
+    }
+    s.push_str("</article>");
     Ok(())
 }
 pub fn export(path: &Path, cs: &[Capture]) -> Result<()> {
