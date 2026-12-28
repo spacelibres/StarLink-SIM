@@ -1,4 +1,6 @@
-# 录波、仿真与验证范围
+# 录波、仿真与验证范围 · Data, display and validation
+
+[English](#english) · [首页 / Home](../README.md)
 
 八路复用和 OFDM 的实测结果见 [OFDM 核验](OFDM.md)。下述视频场景使用 --video 单独打开。
 
@@ -6,18 +8,18 @@
 
 输入是 1920×1080、30 fps 的屏摄视频，长度约 31.868 秒，SHA-256 为 `45d636359e62a2a7a97c91755b2c3442f1ce5f36f9924bb8c21b607e8684af21`。检查分布在全片的画面、切换前后的密集抽帧以及每半秒的通道标题。视频只提供一个监测窗口的可见行为。界面直接由 Rust 绘制，不嵌入屏摄画面。校正透视、眩光和裁边，增加 VI 图标、回放、模式、语言及进度控件。未进行像素一致性验收，也没有原程序隐藏菜单或硬件连接协议。
 
-| 视频时间 | 复建状态 |
+| 视频时间<br>Video time | 复建状态<br>Display model |
 | --- | --- |
 | 0–9.7 s | CH 05 / 08 活跃，其他通道显示历史或未接收 |
 | 9.7–11.25 s | 仅历史记录，峰值曲线有短暂保留 |
 | 11.25–26.5 s | CH 01 / 03 / 06 活跃。15.4 s 可对照 CH 06 的 GPS 1347023225.798765512 与 ECEF |
 | 26.5 s 至结尾 | 新记录停止，轮显灰色历史 |
 
-时间界线是根据屏摄画面估计的。仿真以 353.8 + 250k MHz、k = 0…7 标出八路**中频**，不代表实际射频调谐值。频谱、60 秒历史、活跃门限、收帧年龄和本路计数来自显示模型。底栏按视频可辨认的计数快照分段插值，漏读、拒收沿用画面零值，SEQ 用总计数近似。它们不进入 IQ 报告。仿真将同一批已验证的星历、星座点按通道复用并循环取帧，GPS 允许跳变。区域名称为视频对应两组坐标的显示标签，无通用地理定位或覆盖归属推断。
+时间界线是根据屏摄画面估计的。仿真以 353.8 + 250k MHz、k = 0…7 标出八路**中频**，不代表实际射频调谐值。频谱、60 秒历史、活跃门限、收帧年龄和本路计数来自显示模型。底栏按视频可辨认的计数快照分段插值，漏读、拒收沿用画面零值，SEQ 用总计数近似。它们不进入 IQ 报告。仿真将同一批已验证的星历、星座点按通道复用并循环取帧，GPS 允许跳变。US 和 UA 为对应两组坐标的显示标签，无通用地理定位或覆盖归属推断。
 
 ## 数据与代码
 
-| 来源 | 原始格式 | 本机结果 |
+| 来源<br>Source | 原始格式<br>Original format | 本机结果<br>Local result |
 | --- | --- | --- |
 | [misaka666 v2.0.0](https://github.com/misaka666/Starlink-Downlink-Analysis/blob/main/data/metadata.json) 与 UT Qin exemplar250-257.bin 的散列一致 | 50,000,000 字节，小端交错 CI16，250 MS/s，50 ms | 37 个预设搜索窗，9 帧通过，28 窗未通过相关阈值。31848，首帧 GPS 1421546979.258466222 |
 | [旧录波来源清单](https://github.com/spacelibres/StarlinkDownlinkAnalysis/blob/main/provenance/legacy_research_import.json) 中的本机 NPY | 92,161,568 字节，小端 complex64，480 MS/s，约 24 ms | 自适应跟踪 17 帧通过。2472，首帧 GPS 1347023225.778764909 |
@@ -40,6 +42,28 @@ IQ 模式以 N = 2048 的不重叠矩形窗执行复 FFT，零频居中，横轴
 
 ## 数学与软件验证
 
-Lean 4.7.0，Mathlib 固定到 [a45ae63](https://github.com/leanprover-community/mathlib4/tree/a45ae63747140c1b2cbad9d46f518015c047047a)。Downlink.lean 含 16 条定理，涵盖单位复旋转、FFT 蝶形、给定列正交条件下的能量恒等式、条件频谱归一化、频率间隔、八路边界、采样时标、时长、峰值上界、高度门限、资源区间、时钟单位换算和频带功率求和。另证资源编号单射、帧格容量和减去共同基准不改变评分次序。未证明具体 FFT 实现的正交性、浮点舍入、接收机实现或广播内容真值。Rust 另测复单音、Parseval、原始录波、归档记录、时间轴、交互和版本。未验证实时接收能力或定位精度。
+Lean 4.7.0，Mathlib 固定到 [a45ae63](https://github.com/leanprover-community/mathlib4/tree/a45ae63747140c1b2cbad9d46f518015c047047a)。Downlink.lean 含 33 条定理或引理，涵盖单位复旋转、FFT 蝶形、给定列正交条件下的能量恒等式、条件频谱归一化、频率间隔、八路边界、采样时标、时长、峰值上界、高度门限、资源区间、时钟单位换算和频带功率求和。另证资源编号单射、帧格容量和减去共同基准不改变评分次序，并核对记录算术与 S 波段时频边界。未证明具体 FFT 实现的正交性、浮点舍入、接收机实现或广播内容真值。Rust 另测复单音、Parseval、原始录波、归档记录、时间轴、交互和版本。未验证实时接收能力或定位精度。
 
 VI 图标采用 [spacelibres/vi 原始 SVG](https://github.com/spacelibres/vi/blob/b9d766e3eb4dd8cef87d97f5792703ecab24a2b2/01-logos/icon-primary.svg)，Git blob e302e88cbe6e043b7bc0f1d7a369cebd645c1199。Aurora Jump 深色轨道与星球色。深色屏幕与通道色按参考界面适配。
+
+## English
+
+### What the monitor represents
+
+See [OFDM](OFDM.md) for the sample-based views. The separate `--video` mode reconstructs visible behavior from a 1920×1080, 30 fps screen recording lasting about 31.868 s. The first section gives its digest. The Rust UI redraws the scene from selected frames and channel headings inspected at half-second intervals, with added navigation and the official VI mark. We did not verify pixel identity, hidden menus or hardware communication.
+
+The transition times are approximate. Channels 05 and 08 are active until 9.7 s. Only history remains until 11.25 s. Channels 01, 03 and 06 run until 26.5 s, followed by history. The CH 06 display at 15.4 s is a comparison point. Channel labels are IF values of 353.8 + 250k MHz for k = 0…7. The spectrum, 60 s history, gates, ages and counts are modeled. Bottom counters interpolate visible snapshots, missed and rejected counts remain zero and SEQ approximates the total. This mode reuses available ephemerides and constellation samples across channels, so GPS can jump. US and UA label two matching coordinate pairs only. The display model is excluded from IQ reports.
+
+### Input and estimator audit
+
+The source table and the two SHA-256 digests above are in UT, Legacy order. UT has 50,000,000 bytes of little-endian interleaved signed 16-bit I/Q at 250 MS/s (50 ms), matching Qin exemplar250-257.bin. Nine of 37 search windows passed, beginning at GPS 1421546979.258466222, candidate ID 31848. The archived 92,161,568-byte little-endian complex64 NPY at 480 MS/s spans about 24 ms. Tracking yielded 17 frames, first GPS 1347023225.778764909, candidate ID 2472. The separate LeoSOP regression corpus has 31 frames and 110 words. It adds no IQ time to either source. The linked receiver revision and metadata identify the exact inputs. These results do not establish operation on arbitrary files.
+
+UT acquisition uses a 480 MHz processing grid, center 240000 + 640001.6k, radius 100, initial offset about −171.1 kHz and thresholds 0.34 and 0.55. Legacy starts at 639992 and about +45.17 kHz. CFO includes oscillator and propagation terms. Both paths check the two headers, MCS 5 words and directory before reading state. Control scatter uses the first 256 equalized samples of word one. Among 135, 156 and 163-byte layouts, only a unique vector at radius 6350–6390 km and absolute WGS84 height below 100 m qualifies. The two coordinate pairs above satisfy this geometry. Their service meaning remains unknown.
+
+### Spectrum, time and limits
+
+For the centered complex FFT, N = 2048, disjoint rectangular windows give 6103 and 5625 complete spectra. Drop the partial tail. Power per bin is |X[k]|²/(NR)². Sum in linear units before conversion to 10 log₁₀, with a −200 dB floor and plot range [−120,0]. R is 32768 for CI16 and 1 for NPY. The latter lacks ADC calibration. Peak hold spans up to 64 windows. Row histories end at the PSS window and cover about 1 ms. One ms/s advances one recording millisecond per wall second. Sample time, broadcast GPS and modeled seconds are separate. Failed acquisition windows are not a frame-loss count.
+
+The references above separate the 2048-point display FFT from the 1024-carrier protocol grid, distinguish clocks and frame periods, and document the UT supplement and its terms. GPS digits do not imply absolute timing accuracy. Literature and code coverage is selective. The VI icon matches the linked original and uses Aurora Jump dark colors.
+
+Lean 4.7.0 and Mathlib at the pinned revision check **33 theorems or lemmas** in `formal/Downlink.lean`. These include conditional energy identities, index and range bounds, timing units, power sums, record arithmetic and S-band interval and channel identities. The assumptions do not prove the FFT implementation, floating-point accuracy, receiver correctness, actual broadcast semantics, real-time operation or positioning accuracy. Rust tests exercise tones, Parseval consistency, fixed captures, archives, interaction, timing and version history.

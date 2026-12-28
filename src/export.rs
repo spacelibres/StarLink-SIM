@@ -9,31 +9,31 @@ use std::{fmt::Write, fs::File, io::Write as _, path::Path};
 
 const CSS: &str = r#"
 *{box-sizing:border-box}
-html{background:#10192b;color:#f1f5f9;font:16px/1.5 Arial,"Microsoft YaHei",sans-serif}
+html{background:#0d211d;color:#f1f9f7;font:16px/1.5 Arial,"Microsoft YaHei",sans-serif}
 body{max-width:1480px;margin:auto;padding:24px}
 nav,header,.caption{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 header svg{height:48px;width:48px;margin-right:10px}
-a{color:#89f5d9;text-decoration:none} a:hover,a:focus{color:white;background:#365375}
-summary{cursor:pointer;padding:8px;color:#89f5d9} details{border-bottom:1px solid #344a62}summary:hover{background:#23324b}
-nav a,.top{padding:6px 10px;background:#23324b;border-radius:4px}
-article{margin:24px 0 56px;border-top:1px solid #465d75;padding-top:16px;scroll-margin:8px;}
+a{color:#89f5d9;text-decoration:none} a:hover,a:focus{color:white;background:#286453}
+summary{cursor:pointer;padding:8px;color:#89f5d9} details{border-bottom:1px solid #346155}summary:hover{background:#193b35}
+nav a,.top{padding:6px 10px;background:#193b35;border-radius:4px}
+article{margin:24px 0 56px;border-top:1px solid #41675f;padding-top:16px;scroll-margin:8px;}
 h1,h2{font-size:24px;margin:0 16px 0 0}
 h2{color:#89f5d9}
-p{color:#bdcfe3;margin:12px 0}
-strong{color:#ffdc88}
+p{color:#c9d8d5;margin:12px 0}
+strong{color:#f7da64}
 code,.mono,td{font:15px/1.45 Consolas,monospace;font-variant-numeric:tabular-nums}
-.map{display:block;width:100%;background:#162439}
-text{fill:#dce6f5;font:15px Consolas,monospace}
+.map{display:block;width:100%;background:#102e29}
+text{fill:#f1f9f7;font:15px Consolas,monospace}
 .legend{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
 .dot{display:inline-block;width:13px;height:13px;margin-right:6px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:12px 0 20px}
-.card{background:#1c2b42;text-align:center;padding:8px}
+.card{background:#193b35;text-align:center;padding:8px}
 .card svg{width:100%;display:block;margin:6px 0}
-small{color:#bdcfe3}
-.wrap{overflow:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;border-bottom:1px solid #344a62;padding:6px;white-space:nowrap}
-th{font-weight:400;color:#b5c5da}
+small{color:#c9d8d5}
+.wrap{overflow:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;border-bottom:1px solid #346155;padding:6px;white-space:nowrap}
+th{font-weight:400;color:#c9d8d5}
 td:last-child{white-space:normal;font:15px/1.4 Arial,"Microsoft YaHei",sans-serif}
-tr:target,.card:target{background:#365375}
+tr:target,.card:target{background:#286453}
 @media screen{body:has(article:target,article :target) article:not(:target):not(:has(:target)){display:none}}
 @media screen and (min-width:1220px){.cards{grid-template-columns:repeat(var(--n),minmax(0,1fr))}.card{font-size:14px;padding:5px}.card small{font-size:12px}}
 @media print{html{print-color-adjust:exact}article{break-before:page;content-visibility:visible;margin:0}.top{display:none}.cards{grid-template-columns:repeat(5,1fr)}table,td,td:last-child{font-size:11px}body{padding:0}}
@@ -51,14 +51,14 @@ fn broadcast_table(
     let t = &f.ofdm.clock;
     write!(
         s,
-        "<h3>广播控制区 · {} 条记录</h3><p>目录 CRC24、容量和末尾 {} 个零字节已核对。尚未归类 {} 位，范围相对于各条记录首位，从 0 起算，右端不计入。</p>",
+        "<h3>广播控制区 / Broadcast · {} 条记录</h3><p>目录 CRC24、容量和末尾 {} 个零字节已核对。尚未归类 {} 位，范围相对于各条记录首位，从 0 起算，右端不计入。</p><p lang='en'>All offsets start at zero and exclude the end. Broadcast checks cover directory CRC24, capacity and zero padding. Unmapped bits are record-relative.</p>",
         b.records.len(),
         b.padding_bytes,
         b.unmapped_bits
     )?;
     write!(
         s,
-        "<p>地固位置 (m) <code>{:?}</code>　速度 (m/s) <code>{:?}</code><br>GPS 锚点 {} s　帧号 {}　540 MHz 修正 {} 刻度　残差 {}/27 ns</p>",
+        "<p>地固位置 / ECEF (m) <code>{:?}</code>　速度 (m/s) / Velocity <code>{:?}</code><br>GPS 锚点 {} s　帧号 {}　540 MHz 修正 {} 刻度　残差 {}/27 ns</p>",
         f.xyz,
         f.velocity,
         t.anchor_gps_s,
@@ -67,9 +67,12 @@ fn broadcast_table(
         t.residual_27ths_ns
     )?;
     if let Some([lat, lon]) = f.ground {
-        write!(s, "<p>地面参考候选　纬度 {lat:.6}°　经度 {lon:.6}°</p>")?
+        write!(
+            s,
+            "<p>地面参考候选 / Ground candidate　纬度 {lat:.6}°　经度 {lon:.6}°</p>"
+        )?
     }
-    s.push_str("<div class='wrap'><table><tr><th>记录标签</th><th>字节范围</th><th>长度 B</th><th>字段和复核结果</th></tr>");
+    s.push_str("<div class='wrap'><table><tr><th>记录标签<br>Tag</th><th>字节范围<br>Byte span</th><th>长度 B<br>Length B</th><th>字段和复核结果<br>Fields and checks</th></tr>");
     for r in &b.records {
         write!(
             s,
@@ -122,7 +125,7 @@ fn broadcast_table(
         }
         write!(
             s,
-            "<details><summary>未归类位段 · {} bit</summary>",
+            "<details><summary>未归类位段 / Unmapped bits · {} bit</summary>",
             r.unmapped.iter().map(|(a, z)| z - a).sum::<usize>()
         )?;
         for (a, z) in &r.unmapped {
@@ -132,7 +135,7 @@ fn broadcast_table(
     }
     write!(
         s,
-        "<tr><td>零填充</td><td>[{}, {})</td><td>{}</td><td>目录给出的长度与实测全零尾部一致。</td></tr></table></div>",
+        "<tr><td>零填充 / Zero fill</td><td>[{}, {})</td><td>{}</td><td>目录给出的长度与实测全零尾部一致。</td></tr></table></div>",
         b.padding_start, f.control.expected, b.padding_bytes
     )?;
     for rec in &b.records {
@@ -145,7 +148,7 @@ fn broadcast_table(
         {
             write!(
                 s,
-                "<details><summary>逐单元字段 · {} × {width} bit</summary><p>首位相对于该记录。旧版细值为候选切片。尾表用十六进制显示，最高位作用未确定。旧版没有该尾表。</p><div class='wrap'><table><tr><th>单元</th><th>首位</th><th>组号</th><th>序号</th><th>14 位共享值</th><th>低七位</th><th>细值候选</th><th>尾表</th></tr>",
+                "<details><summary>逐单元字段 / Unit fields · {} × {width} bit</summary><p>首位相对于该记录。旧版细值为候选切片。尾表用十六进制显示，最高位作用未确定。旧版没有该尾表。</p><div class='wrap'><table><tr><th>单元<br>Unit</th><th>首位<br>Start bit</th><th>组号<br>Group</th><th>序号<br>Index</th><th>14 位共享值<br>Shared 14 bits</th><th>低七位<br>Low 7 bits</th><th>细值候选<br>Fine candidate</th><th>尾表<br>Tail</th></tr>",
                 units.len()
             )?;
             for (j, u) in units.iter().enumerate() {
@@ -173,13 +176,13 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
     let g = &f.grid;
     write!(
         s,
-        r##"<article id="{name}"><div class="caption"><h2>{name}　{rate} MS/s</h2><code>GPS {}　 PSS {:.7} ms　 F {}　 ID {}　 {} / 301200 RE</code><a href="#intro" class="top">返回索引 ↑</a></div>"##,
+        r##"<article id="{name}"><div class="caption"><h2>{name}　{rate} MS/s</h2><code>GPS {}　 PSS {:.7} ms　 F {}　 ID {}　 {} / 301200 RE</code><a href="#intro" class="top">返回索引 / Index ↑</a></div>"##,
         f.gps, f.time_ms, p.clock.counter, f.id, g.observed
     )?;
     if let Some(m) = starlink_sim::doppler::predict(f, rf) {
         write!(
             s,
-            "<p>广播参考点 {:.6}°, {:.6}°　M28 码字 {}　斜距 {:.3} km　距离率 {:+.3} m/s　几何多普勒 {:+.3} Hz/GHz",
+            "<p>广播参考点 / Reference {:.6}°, {:.6}°　M28 码字 {}　斜距 / Range {:.3} km　距离率 / Range rate {:+.3} m/s　几何多普勒 / Geometric Doppler {:+.3} Hz/GHz",
             m.reference_deg[0],
             m.reference_deg[1],
             m.m28_words,
@@ -193,7 +196,7 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
         if let Some(hz) = m.receiver_cfo_hz {
             write!(s, "　接收频偏 {hz:+.3} Hz",)?;
         } else {
-            s.push_str("　接收频偏沿用前帧。")
+            s.push_str("　接收频偏沿用前帧。 / CFO inherited.")
         }
         if let Some((level, cell)) = m.compatible_h3_centers.first() {
             write!(
@@ -202,14 +205,14 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
                 m.compatible_h3_centers.len() - 1
             )?;
         }
-        s.push_str("　未确认服务小区。接收频偏含本振等误差，无法据此可靠定位终端。</p>");
+        s.push_str("　未确认服务小区。接收频偏含本振等误差，无法据此可靠定位终端。</p><p lang='en'>The H3 match does not confirm a serving cell. CFO includes oscillator error. No terminal position follows.</p>");
     }
     if f.time_ms < 0. {
-        s.push_str("<strong>PSS 开头缺样，起点为外推值。SSS 和帧体完整。</strong>")
+        s.push_str("<strong>PSS 开头缺样，起点为外推值。SSS 和帧体完整。</strong><p lang='en'>PSS start extrapolated. SSS and body complete.</p>")
     }
     if g.observed < grid::SIZE {
         s.push_str(
-            "<strong>末帧截断。仅计完整 OFDM 时隙，灰区坐标来自头部预测，未补写数据。</strong>",
+            "<strong>末帧截断。仅计完整 OFDM 时隙，灰区坐标来自头部预测，未补写数据。</strong><p lang='en'>Truncated. Only complete slots counted. Gray areas are predictions without samples.</p>",
         )
     }
     write!(
@@ -268,7 +271,7 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
         let origin = (12. + (511 - pos.k) as f32 / 4.).clamp(24., 255.);
         let y = crate::atlas::marker(&mut occupied, x as f32, origin, 12., 256.);
         if y != origin {
-            write!(s, "<path d='M{x} {origin}V{y}' stroke='#142237'/>")?;
+            write!(s, "<path d='M{x} {origin}V{y}' stroke='#12352d'/>")?;
         }
         let n = i + 1;
         write!(
@@ -301,14 +304,14 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
             r.stop - r.start
         )?;
     }
-    s.push_str("</div><div class='wrap'><table><tr><th>区</th><th>类型</th><th>首点 (s,q,k)</th><th>末点 (s,q,k)</th><th>实测 / 预测</th><th>校验</th><th>解释与限制</th></tr>");
+    s.push_str("</div><div class='wrap'><table><tr><th>区<br>Region</th><th>类型<br>Type</th><th>首点 (s,q,k)<br>First (s,q,k)</th><th>末点 (s,q,k)<br>Last (s,q,k)</th><th>实测 / 预测<br>Seen / expected</th><th>校验<br>Checks</th><th>解释与限制<br>Scope</th></tr>");
     for (i, r) in g.regions.iter().enumerate() {
         let n = i + 1;
         let (checks, meaning) = match r.kind {
             Kind::H1 => (
                 "CRC8".into(),
                 format!(
-                    "第一头部，声明 {} 个 MCS 5 码字。H2 从 RE {} 开始。",
+                    "第一头部 / H1，声明 {} 个 MCS 5 码字。H2 从 RE {} 开始。",
                     f.cw, p.h2_start
                 ),
             ),
@@ -322,7 +325,7 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
             Kind::H2 => (
                 "CRC8".into(),
                 format!(
-                    "第二头部，按 20 位模型读出 {} 段分配。第 8 个索引位含义未定。",
+                    "第二头部 / H2，按 20 位模型读出 {} 段分配。第 8 个索引位含义未定。",
                     p.allocations.len()
                 ),
             ),
@@ -336,7 +339,7 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
                 };
                 (
                     if a.checks.is_empty() {
-                        "未采到".into()
+                        "未采到 / Unobserved".into()
                     } else {
                         format!("{}/{} FEC", a.passed(), a.checks.len())
                     },
@@ -354,7 +357,7 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
             Kind::Suffix => {
                 let msg = if let Some(v) = g.signal_ends {
                     format!(
-                        "固定参考候选。式 17 三尺度起点 {}、{}、{}，预测减中间估计为 {:+} RE。",
+                        "固定参考候选。 / Fixed reference candidate.式 17 三尺度起点 {}、{}、{}，预测减中间估计为 {:+} RE。",
                         v[0],
                         v[1],
                         v[2],
@@ -362,11 +365,11 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
                     )
                 } else if let Some(t) = &g.periodic {
                     format!(
-                        "周期 60，留出分数 {:.3}，粗起点 {}，相位细化至 {}。",
+                        "周期 60 / Period 60，留出分数 {:.3}，粗起点 {}，相位细化至 {}。",
                         t.held_score, t.coarse, t.refined
                     )
                 } else {
-                    "尾段没有完整观测。".into()
+                    "尾段没有完整观测。 / Incomplete suffix.".into()
                 };
                 (format!("RE {}", g.descriptor_end), msg)
             }
@@ -382,7 +385,7 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
             r.stop - r.start
         )?;
     }
-    s.push_str("</table></div><h3>系统字节结构</h3><p>偏移从每个区的 0 开始，右端不计入。# 为子段，记录标签的业务含义待证。展开各区查看边界。</p>");
+    s.push_str("</table></div><h3>系统字节结构 / Systematic bytes</h3><p>偏移从每个区的 0 开始，右端不计入。# 为子段，记录标签的业务含义待证。展开各区查看边界。</p><p lang='en'>Expand a region for header and child spans. Offsets are local. A child belongs to its parent. Record tags have no confirmed service interpretation.</p>");
     for (index, region) in g.regions.iter().enumerate() {
         let l = match region.kind {
             Kind::Control => &f.control,
@@ -390,15 +393,16 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
             _ => continue,
         };
         let status = if region.kind == Kind::Control {
-            f.broadcast
-                .as_ref()
-                .map_or("广播控制 · 目录待核".to_owned(), |b| {
+            f.broadcast.as_ref().map_or(
+                "广播控制 · 目录待核 / Unchecked directory".to_owned(),
+                |b| {
                     format!(
                         "广播控制 · {} 条记录 · 待归类 {} 位",
                         b.records.len(),
                         b.unmapped_bits
                     )
-                })
+                },
+            )
         } else if let Some(n) = l.zero_tail {
             format!(
                 "{} 条记录 · {} 个子段 · 零尾 {n} B{}",
@@ -408,19 +412,19 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
                     .map(|r| r.child_starts.len())
                     .sum::<usize>(),
                 if l.complemented {
-                    " · 互补极性"
+                    " · 互补极性 / Inverted"
                 } else {
                     ""
                 }
             )
         } else if l.verified_prefix < l.expected {
-            "观测或校验不完整".into()
+            "观测或校验不完整 / Incomplete".into()
         } else {
-            "边界未确认".into()
+            "边界未确认 / Open".into()
         };
         write!(
             s,
-            "<details><summary>{:02}　{}　已验证前缀 {} / {} B　{status}</summary>",
+            "<details><summary>{:02}　{}　已验证前缀 / Verified prefix {} / {} B　{status}</summary>",
             index + 1,
             region.label(p),
             l.verified_prefix,
@@ -447,7 +451,7 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
                         let at = h.length + 66 + 7 * i;
                         write!(
                             s,
-                            "<br>可选条目 {}　[{at}, {})　标签 {tag:02X}　编号 {id}",
+                            "<br>可选条目 / Optional entries {}　[{at}, {})　标签 {tag:02X}　编号 {id}",
                             i + 1,
                             at + 7
                         )?;
@@ -465,7 +469,7 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
             let b = &a.budget;
             write!(
                 s,
-                "<h3>M28 字节分布</h3><p>B8 记录头 {} B　完整子段头 {} B　完整子段头后 {} B　分片 {} B　目录 {} B　零尾 {} B　未分类 {} B　合计 {} / {} B</p>",
+                "<h3>M28 字节分布 / Budget</h3><p>B8 记录头 {} B　完整子段头 {} B　完整子段头后 {} B　分片 {} B　目录 {} B　零尾 {} B　未分类 {} B　合计 {} / {} B</p>",
                 b.record_headers,
                 b.whole_headers,
                 b.whole_remainder,
@@ -484,7 +488,7 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
                     match shared.changed_from_previous_frame {
                         Some(true) => "变化",
                         Some(false) => "相同",
-                        None => "无法比较",
+                        None => "无法比较 / No comparison",
                     }
                 )?;
             }
@@ -492,7 +496,7 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
                 if let Some(test) = &block.aligned {
                     write!(
                         s,
-                        "<h3>同位置字节对照 · B8 @ {}</h3><p>等长完整子段 {} × {} B。20 字节头内变化偏移 {:?}，忽略序号 [6,8) 后第一个变化位置为 {}。偏移从 0 开始。</p><p>头后固定位置 {} / {}，共同零尾 {} B，188 B 同步检查通过 {} / {} 段。只报告同一记录内的变化，尚不能确定业务封装。</p>",
+                        "<h3>同位置字节对照 / Aligned bytes · B8 @ {}</h3><p>等长完整子段 {} × {} B。20 字节头内变化偏移 {:?}，忽略序号 [6,8) 后第一个变化位置为 {}。偏移从 0 开始。</p><p>头后固定位置 {} / {}，共同零尾 {} B，188 B 同步检查通过 {} / {} 段。只报告同一记录内的变化，尚不能确定业务封装。</p><p lang='en'>Within a record, compare equal-length segments. Skip the sequence at [6,8) for the first difference. Constant columns and 188-byte sync tests do not identify an application.</p>",
                         block.offset,
                         test.whole,
                         test.width,
@@ -514,32 +518,34 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
                     t.from_counter,
                     p.clock.counter,
                     if t.length_free_match {
-                        "通过"
+                        "通过 / Pass"
                     } else {
-                        "未通过"
+                        "未通过 / Fail"
                     },
                     t.tail,
                     t.head,
                     t.tail + t.head,
                     if t.sum_matches_next {
-                        "相符"
+                        "相符 / Match"
                     } else {
-                        "不符"
+                        "不符 / Mismatch"
                     }
                 )?;
             }
-            s.push_str("<p>描述符按 12 位小端位序复读。去掉最低位后取长度。头间距为同记录内下一个可见头的偏移差，无后继时留空。</p>");
-            s.push_str("<div class='wrap'><table><tr><th>记录偏移</th><th>子段</th><th>范围 B</th><th>长度 B</th><th>描述符</th><th>头间距 B</th><th>类别 C / 标签 T</th><th>序号步进</th></tr>");
+            s.push_str("<p>描述符按 12 位小端位序复读。去掉最低位后取长度。头间距为同记录内下一个可见头的偏移差，无后继时留空。</p><p lang='en'>A 12-bit little-endian descriptor gives the length after removing its low flag. A missing next header leaves the gap blank.</p>");
+            s.push_str("<div class='wrap'><table><tr><th>记录偏移<br>Record offset</th><th>子段<br>Part</th><th>范围 B<br>Span B</th><th>长度 B<br>Length B</th><th>描述符<br>Descriptor</th><th>头间距 B<br>Gap B</th><th>类别 C / 标签 T<br>Class C / tag T</th><th>序号步进<br>Step</th></tr>");
             for block in &a.blocks {
                 for (j, p) in block.parts.iter().enumerate() {
                     let group = if p.partial_start {
-                        "首片".into()
+                        "首片 / Lead".into()
                     } else if p.partial_end {
-                        "尾片".into()
+                        "尾片 / End".into()
                     } else {
                         p.class
                             .zip(p.label)
-                            .map_or("未确认".into(), |(c, t)| format!("C{c} / T{t}"))
+                            .map_or("未确认 / Unconfirmed".into(), |(c, t)| {
+                                format!("C{c} / T{t}")
+                            })
                     };
                     write!(
                         s,
@@ -554,14 +560,14 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
                         p.next_header_gap.map_or("—".into(), |n| n.to_string()),
                         match p.step {
                             Some(true) => "+1",
-                            Some(false) => "未通过",
+                            Some(false) => "未通过 / Fail",
                             None => "—",
                         }
                     )?;
                 }
             }
             s.push_str("</table></div>");
-            s.push_str("<h3>M28 终端归属核查</h3><p><strong>终端编号与终端数量未知。</strong> C 序号按本文件首次观测排序，只比较 M28 子段头的一组字段。相同模式可以跨帧重复，无法确定对应多少用户。首尾分片单列，不计入完整子段。</p><div class='wrap'><table><tr><th>偏移 B</th><th>本地类别</th><th>完整子段</th><th>头匹配</th><th>序号加一</th><th>首片 / 尾片</th></tr>");
+            s.push_str("<h3>M28 终端归属核查 / Attribution check</h3><p><strong>终端编号与终端数量未知。</strong> C 序号按本文件首次观测排序，只比较 M28 子段头的一组字段。相同模式可以跨帧重复，无法确定对应多少用户。首尾分片单列，不计入完整子段。</p><p lang='en'>C compares local header fields only. Repeated patterns do not identify terminals. Edge fragments are separate.</p><div class='wrap'><table><tr><th>偏移 B<br>Offset B</th><th>本地类别<br>Local class</th><th>完整子段<br>Whole segments</th><th>头匹配<br>Header hits</th><th>序号加一<br>Counter +1</th><th>首片 / 尾片<br>First / last fragment</th></tr>");
             for item in &a.blocks {
                 let whole = item.segments.saturating_sub(
                     usize::from(item.partial_start) + usize::from(item.partial_end),
@@ -579,17 +585,20 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
             }
             s.push_str("</table></div>");
             for v in &a.links {
-                let link = v.split_lengths.map_or("完整子段衔接".into(), |[a, b]| {
-                    format!(
-                        "分片 {a} + {b} = {} B　双侧头预测{}",
-                        a + b,
-                        match v.bilateral_header_match {
-                            Some(true) => "通过",
-                            Some(false) => "失败",
-                            None => "不可用",
-                        }
-                    )
-                });
+                let link = v.split_lengths.map_or(
+                    "完整子段衔接 / Whole segment continuity".into(),
+                    |[a, b]| {
+                        format!(
+                            "分片 {a} + {b} = {} B　双侧头预测{}",
+                            a + b,
+                            match v.bilateral_header_match {
+                                Some(true) => "通过 / Pass",
+                                Some(false) => "失败",
+                                None => "不可用",
+                            }
+                        )
+                    },
+                );
                 write!(
                     s,
                     "<p>帧号 {} → {}　记录偏移 {} → {}　{link}　外层计数{}</p>",
@@ -609,7 +618,7 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
             s.push_str("<strong>以下为前缀候选，缺少尾部观测，未计入闭合记录。</strong>")
         }
         if !l.records.is_empty() || !l.prefix_candidates.is_empty() {
-            s.push_str("<table><tr><th>标签</th><th>记录范围</th><th>头长 B</th><th>低四位</th><th>子段范围与字节数</th></tr>");
+            s.push_str("<table><tr><th>标签<br>Tag</th><th>记录范围<br>Record span</th><th>头长 B<br>Header B</th><th>低四位<br>Low 4 bits</th><th>子段范围与字节数<br>Child spans and sizes</th></tr>");
             for rec in l.records.iter().chain(&l.prefix_candidates) {
                 write!(
                     s,
@@ -637,7 +646,7 @@ fn width_audit(out: &mut String, cs: &[Capture]) -> Result<()> {
         if c.profile != starlink_sim::Profile::Legacy {
             continue;
         }
-        out.push_str("<h3>分片长度核对 · 西电 480 MS/s</h3><p>金色为首尾分片，完整长度包含 20 字节头。扫描仅使用 B8 外层边界，逐字节查找子段头。相邻头间距与描述符分开计算。C 编号由完整子段确定。</p><div class='wrap'><table><tr><th>帧</th><th>记录</th><th>首片 B</th><th>完整长度 B × 次数</th><th>尾片 B</th><th>头间距一致 / 完整数</th><th>入向接续 B</th></tr>");
+        out.push_str("<h3>分片长度核对 / Fragment audit · 西电 480 MS/s</h3><p>金色为首尾分片，完整长度包含 20 字节头。扫描仅使用 B8 外层边界，逐字节查找子段头。相邻头间距与描述符分开计算。C 编号由完整子段确定。</p><p lang='en'>Gold marks fragments. Whole lengths include 20 header bytes. Header gaps come from scanning within B8 bounds independently of the descriptors.</p><div class='wrap'><table><tr><th>帧<br>Frame</th><th>记录<br>Record</th><th>首片 B<br>Lead B</th><th>完整长度 B × 次数<br>Whole B × count</th><th>尾片 B<br>End B</th><th>头间距一致 / 完整数<br>Matching gaps / whole</th><th>入向接续 B<br>Incoming B</th></tr>");
         for (i, f) in c.atlas().enumerate() {
             let name = title(c.profile, i);
             for m in f
@@ -663,7 +672,7 @@ fn width_audit(out: &mut String, cs: &[Capture]) -> Result<()> {
                         .map(|t| format!("{} + {} = {}", t.tail, t.head, t.tail + t.head))
                         .collect::<Vec<_>>();
                     let incoming = if matched.is_empty() {
-                        "未配对".into()
+                        "未配对 / Unpaired".into()
                     } else {
                         matched.join(" / ")
                     };
@@ -679,7 +688,7 @@ fn width_audit(out: &mut String, cs: &[Capture]) -> Result<()> {
                 }
             }
         }
-        out.push_str("</table></div><p>接续按同星、时钟锚、时间方向、内外序号和双侧头预测筛选。两片长度之和在筛选后计算。无前驱或后继时保留残片。</p>");
+        out.push_str("</table></div><p>接续按同星、时钟锚、时间方向、内外序号和双侧头预测筛选。两片长度之和在筛选后计算。无前驱或后继时保留残片。</p><p lang='en'>Check matching source, anchor, direction, counters and both header predictions before summing fragment lengths. Keep unmatched parts.</p>");
     }
     Ok(())
 }
@@ -689,11 +698,11 @@ fn history(out: &mut String, cs: &[Capture]) -> Result<()> {
     let l = &h.legacy;
     write!(
         out,
-        "<section id='m28'><h2>M28 区域分析</h2><p>西电 480 MS/s 实测　{} 个完整子段，{} 次跨帧分片通过双侧头部核对。C 是五字节分组键，T 是双字节标签。两组均按首次出现独立编号。<strong>设备数量及终端对应关系未知。</strong></p>",
+        "<section id='m28'><h2>M28 区域分析 / Allocation analysis</h2><p>西电 480 MS/s 实测　{} 个完整子段，{} 次跨帧分片通过双侧头部核对。C 是五字节分组键，T 是双字节标签。两组均按首次出现独立编号。<strong>设备数量及终端对应关系未知。</strong></p><p lang='en'>C and T group five-byte keys and two-byte tags independently by first appearance. Counts are whole segments and verified two-sided joins. Device counts and identities are unknown.</p>",
         l.whole, l.bilateral
     )?;
     width_audit(out, cs)?;
-    out.push_str("<details><summary>西电 · 四帧对照与长度统计</summary><div class='wrap'><table><tr><th>分组</th><th>标签</th><th>长度 B</th><th>完整子段</th></tr>");
+    out.push_str("<details><summary>西电 · 四帧对照与长度统计 / Four frames and lengths</summary><div class='wrap'><table><tr><th>分组<br>Group</th><th>标签<br>Tag</th><th>长度 B<br>Length B</th><th>完整子段<br>Whole segments</th></tr>");
     for [c, t, n, k] in &l.histogram {
         write!(
             out,
@@ -702,7 +711,7 @@ fn history(out: &mut String, cs: &[Capture]) -> Result<()> {
     }
     write!(
         out,
-        "</table></div><p>Code 5 可选条目在 18 帧内有 {} 个不同的 13 位共享值。相邻帧有 {} / 17 对发生变化。以下为共享值相等的次数。</p>",
+        "</table></div><p>Code 5 可选条目 / Optional entries在 18 帧内有 {} 个不同的 13 位共享值。相邻帧有 {} / 17 对发生变化。以下为共享值相等的次数。</p>",
         l.shared13_distinct, l.changes
     )?;
     for [lag, k, n] in &l.lag_equal {
@@ -717,7 +726,7 @@ fn history(out: &mut String, cs: &[Capture]) -> Result<()> {
     }
     write!(
         out,
-        "</details><details><summary>Qin · {} 项历史分配与 {} 对分片接续</summary><p>从 E350 已解码系统字节独立重读。共 {} 个码字，{} 项满容量。{} 条末记录进入头部对照，{} 个头起点，{} 次序号步进。只有 {} 对接续相隔四帧。未计入 I/Q 回放。横线表示不在这项检验的样本内。</p>",
+        "</details><details><summary>Qin · {} 项历史分配与 {} 对分片接续</summary><p>从 E350 已解码系统字节独立重读。共 {} 个码字，{} 项满容量。{} 条末记录进入头部对照，{} 个头起点，{} 次序号步进。只有 {} 对接续相隔四帧。未计入 I/Q 回放。横线表示不在这项检验的样本内。</p><p lang='en'>Qin archive only. Re-read E350 systematic bytes. A dash means excluded from this comparison. These historical rows add no IQ frames.</p>",
         q.rows.len(),
         q.links.len(),
         q.words(),
@@ -733,10 +742,10 @@ fn history(out: &mut String, cs: &[Capture]) -> Result<()> {
     for [frame, offset, width] in &q.gap_exceptions {
         write!(
             out,
-            "<p>非众数间距　档案帧 {frame}　偏移 {offset} B　实测 {width} B</p>"
+            "<p>非众数间距 / Nonmodal gap　档案帧 {frame}　偏移 {offset} B　实测 {width} B</p>"
         )?;
     }
-    out.push_str("<div class='wrap'><table><tr><th>档案帧</th><th>资源 [起, 止)</th><th>码字</th><th>容量 B</th><th>CRC24 目录 B</th><th>记录</th><th>零尾 B</th><th>内部子段</th><th>接自档案帧 / 帧号差</th></tr>");
+    out.push_str("<div class='wrap'><table><tr><th>档案帧<br>Archive frame</th><th>资源 [起, 止)<br>Resources [start,stop)</th><th>码字<br>Words</th><th>容量 B<br>Capacity B</th><th>CRC24 目录 B<br>CRC24 directory B</th><th>记录<br>Record</th><th>零尾 B<br>Zero tail B</th><th>内部子段<br>Inner parts</th><th>接自档案帧 / 帧号差<br>Source / lag</th></tr>");
     for r in &q.rows {
         let incoming = q
             .links
@@ -764,7 +773,7 @@ fn history(out: &mut String, cs: &[Capture]) -> Result<()> {
 pub fn export(path: &Path, cs: &[Capture]) -> Result<()> {
     anyhow::ensure!(!cs.is_empty(), "missing source data");
     let mut out = String::from(
-        "<!doctype html><html lang='zh-CN'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>spacelibre · OFDM 逐帧图册</title><style>",
+        "<!doctype html><html lang='zh-CN'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>StarLink-SIM · OFDM 逐帧图册 / OFDM frame atlas</title><style>",
     );
     out.push_str(CSS);
     out.push_str("</style><body><header id='intro'>");
@@ -778,10 +787,10 @@ pub fn export(path: &Path, cs: &[Capture]) -> Result<()> {
     );
     write!(
         out,
-        "<h1>OFDM 逐帧图册</h1><code>v{}</code></header>",
+        "<h1>StarLink-SIM · OFDM 逐帧图册 / OFDM frame atlas</h1><code>v{}</code></header>",
         env!("CARGO_PKG_VERSION")
     )?;
-    out.push_str("<p>按文件采样时间排列。L 与 U 是文件内编号。按帧头与分配模式，L00–06 对应论文 R00–06，L07 对应 R16，L08–14 对应 R07–13，L15 对应 R17，L16–17 对应 R14–15。相同布局不能单独证明帧身份。横轴为时隙 s，纵轴为子载波 k。黑色为导频，白色为中心空载波，灰色为未采到的资源。q 只数非导频载波。图中数字、星座与表格逐区对应。</p><p>每帧仅用 H1 的 228 个资源统一归一化。I 水平向右，Q 竖直向上。N 是预测资源数，n 是星座抽取点数。FEC 给出通过数与实际检查数，未采到的码字不参与检查。零综合征不能确认业务语义。<a href='https://arxiv.org/html/2610.29387v2#A1'>Liu 等，附录 A</a></p>");
+    out.push_str("<p>按文件采样时间排列。L 与 U 是文件内编号。按帧头与分配模式，L00–06 对应论文 R00–06，L07 对应 R16，L08–14 对应 R07–13，L15 对应 R17，L16–17 对应 R14–15。相同布局不能单独证明帧身份。横轴为时隙 s，纵轴为子载波 k。黑色为导频，白色为中心空载波，灰色为未采到 / Unobserved的资源。q 只数非导频载波。图中数字、星座与表格逐区对应。</p><p>每帧仅用 H1 的 228 个资源统一归一化。I 水平向右，Q 竖直向上。N 是预测资源数，n 是星座抽取点数。FEC 给出通过数与实际检查数，未采到 / Unobserved的码字不参与检查。零综合征不能确认业务语义。<a href='https://arxiv.org/html/2610.29387v2#A1'>Liu 等，附录 A</a></p><p lang='en'>L and U use file order. L00–06 correspond to R00–06, L07 to R16, L08–14 to R07–13, L15 to R17 and L16–17 to R14–15 by pattern only. Horizontal slots, vertical carriers. Black pilots, white DC nulls, gray unobserved. Each frame uses one gain from 228 H1 samples. I points right and Q up. N is predicted size, n is plotted count. FEC counts passed/tested words and cannot establish application meaning.</p>");
     for c in cs.iter().rev() {
         write!(
             out,

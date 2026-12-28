@@ -29,7 +29,7 @@ fn jump_time(input: &str, t: i64) -> Option<i64> {
     timestamp(&s)
 }
 fn heat(db: f32) -> Ink {
-    let stops = [rgb(0x0e1b30), rgb(0x175178), rgb(0x32afc2), MINT, GOLD, FG];
+    let stops = [rgb(0x0b241f), rgb(0x156452), rgb(0x12d6b0), MINT, GOLD, FG];
     let a = (db / 6.).clamp(0., 5.);
     let j = (a as usize).min(4);
     let ramp = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * (a - j as f32)) as u8;
@@ -151,7 +151,7 @@ impl Player {
                     )
                 })
                 .collect();
-            d.trace(path, 1.3, rgb(0x194052));
+            d.trace(path, 1.3, rgb(0x155247));
         }
         let size = 58. * d.scale;
         d.p.image(
@@ -160,26 +160,16 @@ impl Player {
             Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
             Ink::WHITE,
         );
-        d.txt(
-            112.,
-            49.,
-            35.,
-            FG,
-            d.l(
-                "星盾 S 波段回放",
-                "Starshield S-band replay",
-                "Starshield · banda S",
-            ),
-        );
+        d.txt(112., 49., 35., FG, d.tr("Starshield S-band replay"));
         d.num(
             550.,
             50.,
             21.,
             MINT,
-            concat!("SPACELIBRE   /   RF REPLAY    v", env!("CARGO_PKG_VERSION")),
+            concat!("StarLink-SIM    /    v", env!("CARGO_PKG_VERSION")),
         );
         let language =
-            button(1760., 26., 126., d.l("中文  L", "EN  L", "ES  L"), false) || key(Key::L);
+            button(1760., 26., 126., crate::i18n::LANGS[d.lang].short, false) || key(Key::L);
         let data = match &mut self.source {
             Ok(s) => s,
             Err(e) => {
@@ -189,11 +179,7 @@ impl Player {
                     405.,
                     32.,
                     GOLD,
-                    d.l(
-                        "无法读取录播，请检查 starshield.path 或 --starshield 目录",
-                        "Check starshield.path or --starshield directory",
-                        "Revise starshield.path o la ruta --starshield",
-                    ),
+                    d.tr("Check starshield.path or --starshield directory"),
                 );
                 d.txt(98., 472., 23., DIM, format!("{e:#}"));
                 return language;
@@ -211,9 +197,9 @@ impl Player {
             }
         }
         let play = if *playing {
-            d.l("暂停", "Pause", "Pausa")
+            d.tr("Pause")
         } else {
-            d.l("播放", "Play", "Reproducir")
+            d.tr("Play")
         };
         if button(34., 994., 221., &format!("{play}   Space"), true) || key(Key::Space) {
             self.jump = None;
@@ -224,12 +210,10 @@ impl Player {
             ui.ctx().request_repaint();
         }
         let mut target = None;
-        if button(269., 994., 128., d.l("上条", "Prev", "Anterior"), false) || key(Key::ArrowLeft)
-        {
+        if button(269., 994., 128., d.tr("Prev"), false) || key(Key::ArrowLeft) {
             target = Some(data.step(self.t, false))
         }
-        if button(409., 994., 128., d.l("下条", "Next", "Siguiente"), false) || key(Key::ArrowRight)
-        {
+        if button(409., 994., 128., d.tr("Next"), false) || key(Key::ArrowRight) {
             target = Some(data.step(self.t, true))
         }
         if button(550., 994., 124., "-60 s", false) || key(Key::PageUp) {
@@ -249,14 +233,7 @@ impl Player {
             self.speed = (self.speed + 1) % SPEED.len();
             ui.ctx().request_repaint();
         }
-        if button(
-            994.,
-            994.,
-            157.,
-            d.l("循环   R", "Loop   R", "Bucle   R"),
-            self.looped,
-        ) || key(Key::R)
-        {
+        if button(994., 994., 157., d.tr("Loop   R"), self.looped) || key(Key::R) {
             self.looped = !self.looped;
             ui.ctx().request_repaint();
         }
@@ -266,22 +243,10 @@ impl Player {
         if button(1301., 994., 105., "End", false) || key(Key::End) {
             target = Some(data.end - 1)
         }
-        if button(
-            1420.,
-            994.,
-            218.,
-            d.l("强峰示例", "Strong peak", "Pico intenso"),
-            false,
-        ) {
+        if button(1420., 994., 218., d.tr("Strong peak"), false) {
             target = timestamp("2025-10-12T00:27:15.526")
         }
-        if button(
-            1652.,
-            994.,
-            234.,
-            d.l("缺测示例", "Gap example", "Sin muestras"),
-            false,
-        ) {
+        if button(1652., 994., 234., d.tr("Gap example"), false) {
             target = timestamp("2025-10-03T16:00:50.000")
         }
         let day = self.t / DAY;
@@ -388,11 +353,7 @@ impl Player {
             1026.,
             26.,
             140.,
-            if editing {
-                "Esc"
-            } else {
-                d.l("定位 T", "Go to T", "Ir a T")
-            },
+            if editing { "Esc" } else { d.tr("Go to T") },
             editing,
         );
         if toggle || key(Key::T) {
@@ -443,10 +404,7 @@ impl Player {
                     435.,
                     27.,
                     GOLD,
-                    format!(
-                        "{}  {e:#}",
-                        d.l("读取失败", "Read error", "Error de lectura")
-                    ),
+                    format!("{}  {e:#}", d.tr("Read error")),
                 );
                 return language;
             }
@@ -460,25 +418,9 @@ impl Player {
                 TextureOptions::NEAREST,
             )
         });
-        d.txt(
-            34.,
-            129.,
-            25.,
-            FG,
-            d.l("时频瀑布图", "Waterfall", "Cascada"),
-        );
+        d.txt(34., 129., 25., FG, d.tr("Waterfall"));
         d.num(244., 129., 21., DIM, "MHz   /   12 min");
-        d.txt(
-            524.,
-            129.,
-            20.,
-            DIM,
-            d.l(
-                "相对中位功率",
-                "Relative to median",
-                "Respecto a la mediana",
-            ),
-        );
+        d.txt(524., 129., 20., DIM, d.tr("Relative to median"));
         d.num(795., 129., 19., DIM, "0");
         for j in 0..200 {
             d.block(822. + j as f32, 122., 1.5, 14., heat(j as f32 * 30. / 199.))
@@ -516,20 +458,8 @@ impl Player {
 }
 fn details(d: &Canvas, row: Option<&Spectrum>, full: bool) {
     d.block(1400., 104., 486., 715., PLOT);
-    d.txt(
-        1430.,
-        143.,
-        26.,
-        MINT,
-        d.l("当前记录", "Current record", "Registro actual"),
-    );
-    d.txt(
-        34.,
-        658.,
-        24.,
-        FG,
-        d.l("单条功率谱", "Power spectrum", "Espectro"),
-    );
+    d.txt(1430., 143., 26., MINT, d.tr("Current record"));
+    d.txt(34., 658., 24., FG, d.tr("Power spectrum"));
     d.num(
         320.,
         658.,
@@ -539,34 +469,14 @@ fn details(d: &Canvas, row: Option<&Spectrum>, full: bool) {
     );
     d.block(X, 687., WIDTH, 111., PLOT);
     let Some(row) = row else {
-        d.mid(
-            1643.,
-            345.,
-            33.,
-            GOLD,
-            d.l("缺测", "No sample", "Sin muestra"),
-        );
-        d.mid(
-            1643.,
-            406.,
-            22.,
-            DIM,
-            d.l(
-                "灰色区域没有记录",
-                "Gray indicates gaps",
-                "Gris indica huecos",
-            ),
-        );
+        d.mid(1643., 345., 33., GOLD, d.tr("No sample"));
+        d.mid(1643., 406., 22., DIM, d.tr("Gray indicates gaps"));
         d.mid(
             742.,
             742.,
             23.,
             DIM,
-            d.l(
-                "没有覆盖此时刻的积分记录",
-                "No integration covers this instant",
-                "Sin datos para este instante",
-            ),
+            d.tr("No integration covers this instant"),
         );
         return;
     };
@@ -591,12 +501,12 @@ fn details(d: &Canvas, row: Option<&Spectrum>, full: bool) {
     );
     d.line(1430., 268., 1854., 268., 1., GRID);
     for (j, (label, value)) in [
-        (d.l("开始 UTC", "Start UTC", "Inicio UTC"), clock(row.start)),
+        (d.tr("Start UTC"), clock(row.start)),
         (
-            d.l("积分时间", "Integration", "Integración"),
+            d.tr("Integration"),
             format!("{:.6} s", (row.end - row.start) as f64 / 1e6),
         ),
-        (d.l("最强通道", "Peak bin", "Pico"), format!("{k}")),
+        (d.tr("Peak bin"), format!("{k}")),
     ]
     .into_iter()
     .enumerate()
@@ -608,13 +518,7 @@ fn details(d: &Canvas, row: Option<&Spectrum>, full: bool) {
     d.num(1430., 462., 35., MINT, format!("{:.6} MHz", freq(k)));
     d.num(1430., 508., 29., GOLD, format!("{:+.2} dB", row.power[k]));
     d.line(1430., 547., 1854., 547., 1., GRID);
-    d.txt(
-        1430.,
-        582.,
-        21.,
-        DIM,
-        d.l("局部峰 > 14 dB", "Peaks > 14 dB", "Picos > 14 dB"),
-    );
+    d.txt(1430., 582., 21., DIM, d.tr("Peaks > 14 dB"));
     d.num(1788., 582., 23., FG, row.peaks.len());
     for (i, &j) in row.peaks.iter().take(4).enumerate() {
         let y = 631. + 39. * i as f32;
@@ -626,11 +530,7 @@ fn details(d: &Canvas, row: Option<&Spectrum>, full: bool) {
         795.,
         18.,
         DIM,
-        d.l(
-            "功率谱录播   /   未校准绝对功率",
-            "Power spectra   /   uncalibrated",
-            "Potencia relativa sin calibrar",
-        ),
+        d.tr("Power spectra   /   uncalibrated"),
     );
     let (lo, hi) = edges(full);
     d.num(954., 658., 20., DIM, format!("{lo:.4} - {hi:.4} MHz"));

@@ -20,11 +20,11 @@ pub fn spectrum(
         26.,
         FG,
         if replay.is_some() {
-            d.l("虚拟中频", "Virtual IF", "FI virtual")
+            d.tr("Virtual IF")
         } else if real {
-            d.l("基带频谱", "Baseband", "Banda base")
+            d.tr("Baseband")
         } else {
-            d.l("中频频谱", "IF spectrum", "Espectro FI")
+            d.tr("IF spectrum")
         },
     );
     let (s, peak, center, span) = if let Some((r, cs)) = replay {
@@ -71,14 +71,14 @@ pub fn spectrum(
         (a, b, 1228.8, 2000.)
     };
     d.line(941., 108., 966., 108., 4., MINT);
-    d.txt(976., 108., 21., FG, d.l("瞬时", "Now", "Actual"));
+    d.txt(976., 108., 21., FG, d.tr("Now"));
     d.line(1073., 108., 1098., 108., 4., if hold { GOLD } else { GRID });
     d.txt(
         1108.,
         108.,
         21.,
         if hold { FG } else { DIM },
-        d.l("峰值保持", "Peak hold", "Máximo"),
+        d.tr("Peak hold"),
     );
     d.num(1254., 108., 21., DIM, "MHz");
     d.block(x, y, w, h, PLOT);
@@ -247,37 +247,23 @@ pub fn table(
         if eight {
             "MS/s"
         } else if real {
-            d.l("帧 / ms", "F / ms", "F / ms")
+            d.tr("F / ms")
         } else {
-            d.l("通道", "Ch.", "Canal")
+            d.tr("Ch.")
         },
     );
-    d.txt(
-        142.,
-        y,
-        22.,
-        FG,
-        d.l("功率历史", "Power history", "Potencia"),
-    );
+    d.txt(142., y, 22., FG, d.tr("Power history"));
     d.txt(
         326.,
         y,
         20.,
         DIM,
         if eight {
-            d.l(
-                "约 1 ms   /   各源峰值归一化",
-                "~1 ms   /   source peak ref.",
-                "~1 ms   /   ref. pico por fuente",
-            )
+            d.tr("~1 ms   /   source peak ref.")
         } else if real {
-            d.l("帧起点前约 1 ms", "~1 ms to PSS", "~1 ms hasta PSS")
+            d.tr("~1 ms to PSS")
         } else {
-            d.l(
-                "60 s    /    每格 15 s",
-                "60 s    /    15 s per division",
-                "60 s    /    15 s por división",
-            )
+            d.tr("60 s    /    15 s per division")
         },
     );
     d.mid(
@@ -301,11 +287,11 @@ pub fn table(
         if allocation.is_some() {
             "I/Q · MCS"
         } else {
-            d.l("星座", "I / Q", "I / Q")
+            d.tr("I / Q")
         },
     );
-    d.txt(997., y, 21., FG, d.l("星号候选", "Sat. ID", "Satélite"));
-    d.txt(1170., y, 21., FG, d.l("最近接收", "Last RX", "Última RX"));
+    d.txt(997., y, 21., FG, d.tr("Sat. ID"));
+    d.txt(1170., y, 21., FG, d.tr("Last RX"));
     for j in 0..8 {
         let y = 404. + j as f32 * 76.;
         let row = rows.get(j);
@@ -316,13 +302,13 @@ pub fn table(
             1308.,
             73.,
             if picked {
-                rgb(0x334f73)
+                rgb(0x315d54)
             } else if hover == Some(j) {
-                rgb(0x2a415f)
+                rgb(0x265148)
             } else if j % 2 == 0 {
                 PANEL
             } else {
-                rgb(0x1d2c45)
+                rgb(0x14332d)
             },
         );
         let Some(r) = row else {
@@ -394,14 +380,14 @@ pub fn table(
             d.num(998., y + 21., 25., FG, f.id);
             let status = if real || eight {
                 if r.current {
-                    d.l("当前", "Now", "Act.")
+                    d.tr("Now")
                 } else {
-                    d.l("历史", "Hist.", "Hist.")
+                    d.tr("Hist.")
                 }
             } else if r.current {
-                d.l("实时", "Live", "Act.")
+                d.tr("Live")
             } else {
-                d.l("已过期", "Past", "Ant.")
+                d.tr("Past")
             };
             if r.current {
                 d.block(1096., y + 17., 8., 8., r.color)
@@ -416,7 +402,7 @@ pub fn table(
         } else {
             d.num(998., y + 21., 24., DIM, "--");
             d.num(998., y + 52., 21., DIM, "GPS   --");
-            d.txt(1170., y + 21., 20., DIM, d.l("未接收", "No RX", "Sin RX"));
+            d.txt(1170., y + 21., 20., DIM, d.tr("No RX"));
         }
     }
 }
@@ -445,7 +431,7 @@ pub fn detail(
         if allocation.is_some() {
             "OFDM"
         } else {
-            d.l("广播详情", "Broadcast", "Difusión")
+            d.tr("Broadcast")
         },
     );
     d.num(1538., 111., 27., col, r.map_or("--", |r| r.label.as_str()));
@@ -457,19 +443,19 @@ pub fn detail(
         if pinned.is_none() {
             "IQ"
         } else if pinned == Some(true) {
-            d.l("锁定", "Pin", "Fijo")
+            d.tr("Pin")
         } else {
-            d.l("轮显", "Auto", "Auto")
+            d.tr("Auto")
         },
     );
-    d.block(1748., 91., 138., 40., rgb(0x294464));
+    d.block(1748., 91., 138., 40., rgb(0x23574a));
     d.mid(
         1817.,
         111.,
         20.,
         MINT,
         if allocation.is_some() {
-            d.l("广播  [O]", "State [O]", "Datos [O]")
+            d.tr("State [O]")
         } else {
             "OFDM [O]"
         },
@@ -478,13 +464,7 @@ pub fn detail(
         if let Some(frame) = f {
             physical(d, frame, i, value)
         } else {
-            d.mid(
-                1624.,
-                520.,
-                26.,
-                DIM,
-                d.l("尚无完整帧", "No complete frame", "Sin trama completa"),
-            )
+            d.mid(1624., 520., 26., DIM, d.tr("No complete frame"))
         }
         return;
     }
@@ -497,21 +477,15 @@ pub fn detail(
         173.,
         21.,
         DIM,
-        d.l(
-            "均衡去扰后   /   256 点",
-            "Equalized   /   256 pts",
-            "Ecualizada   /   256 pts",
-        ),
+        if f.is_some() {
+            d.tr("Equalized   /   256 pts")
+        } else {
+            d.tr("No sample")
+        },
     );
     d.scatter(x, 202., true, f.map(|f| f.points.as_slice()), value);
-    d.txt(x, 413., 21., DIM, d.l("星号候选", "Sat. ID", "Satélite"));
-    d.txt(
-        1535.,
-        413.,
-        21.,
-        DIM,
-        d.l("GPS 时间  /  s", "GPS time  /  s", "Tiempo GPS  /  s"),
-    );
+    d.txt(x, 413., 21., DIM, d.tr("Sat. ID"));
+    d.txt(1535., 413., 21., DIM, d.tr("GPS time  /  s"));
     d.num(
         x,
         451.,
@@ -520,28 +494,8 @@ pub fn detail(
         f.map_or("--".into(), |s| s.id.to_string()),
     );
     d.num(1535., 451., 26., FG, f.map_or("--", |s| s.gps.as_str()));
-    d.txt(
-        x,
-        520.,
-        23.,
-        FG,
-        d.l(
-            "三维位置   ECEF / m",
-            "Position   ECEF / m",
-            "Posición   ECEF / m",
-        ),
-    );
-    d.txt(
-        1645.,
-        520.,
-        23.,
-        FG,
-        d.l(
-            "速度   /   m/s",
-            "Velocity   /   m/s",
-            "Velocidad   /   m/s",
-        ),
-    );
+    d.txt(x, 520., 23., FG, d.tr("Position   ECEF / m"));
+    d.txt(1645., 520., 23., FG, d.tr("Velocity   /   m/s"));
     for (j, axis) in ["X", "Y", "Z"].iter().enumerate() {
         let y = 558. + j as f32 * 34.;
         for (u, s) in [
@@ -552,17 +506,7 @@ pub fn detail(
             d.num(u + 34., y, 23., FG, s.unwrap_or("--".into()));
         }
     }
-    d.txt(
-        x,
-        689.,
-        21.,
-        DIM,
-        d.l(
-            "星下点纬度、经度与高度",
-            "Subpoint   /   lat, lon, altitude",
-            "Punto subsatelital   /   lat, lon, altitud",
-        ),
-    );
+    d.txt(x, 689., 21., DIM, d.tr("Subpoint   /   lat, lon, altitude"));
     for (j, u) in [x, 1537., 1727.].iter().enumerate() {
         d.num(
             *u,
@@ -583,11 +527,7 @@ pub fn detail(
         769.,
         21.,
         DIM,
-        d.l(
-            "波束中心候选    纬度、经度",
-            "Beam center candidate   /   lat, lon",
-            "Posible centro del haz   /   lat, lon",
-        ),
+        d.tr("Beam center candidate   /   lat, lon"),
     );
     for (j, u) in [x, 1625.].iter().enumerate() {
         d.num(
@@ -599,20 +539,10 @@ pub fn detail(
                 .map_or("--".into(), |g| format!("{:.6}", g[j])),
         );
     }
-    d.txt(
-        x,
-        846.,
-        21.,
-        DIM,
-        d.l("区域候选", "Region candidate", "Posible región"),
-    );
+    d.txt(x, 846., 21., DIM, d.tr("Region candidate"));
     let region = match f.and_then(|s| s.ground) {
-        Some([a, b]) if (a - 30.281491).abs() < 0.00001 && (b + 97.623993).abs() < 0.00001 => {
-            "United States of America"
-        }
-        Some([a, b]) if (a - 50.292173).abs() < 0.00001 && (b - 35.857573).abs() < 0.00001 => {
-            "Ukraine"
-        }
+        Some([a, b]) if (a - 30.281491).abs() < 0.00001 && (b + 97.623993).abs() < 0.00001 => "US",
+        Some([a, b]) if (a - 50.292173).abs() < 0.00001 && (b - 35.857573).abs() < 0.00001 => "UA",
         _ => "--",
     };
     d.num(x, 876., 23., FG, region);
@@ -623,13 +553,7 @@ pub fn detail(
             let (start, end) = scene::WINDOWS[r.idx];
             ((t.min(end) - start) * 750.).round() as u32
         });
-        d.txt(
-            x,
-            936.,
-            21.,
-            DIM,
-            d.l("本路累计", "Channel total", "Total canal"),
-        );
+        d.txt(x, 936., 21., DIM, d.tr("Channel total"));
         d.num(
             1524.,
             936.,
@@ -641,7 +565,7 @@ pub fn detail(
         d.num(x, 977., 22., DIM, "SEQ");
         d.num(x + 63., 977., 22., FG, format!("~{seq}"));
     } else {
-        d.txt(x, 936., 21., DIM, d.l("样点时间", "Sample time", "Muestra"));
+        d.txt(x, 936., 21., DIM, d.tr("Sample time"));
         d.num(
             1524.,
             936.,
@@ -714,7 +638,7 @@ fn physical(d: &Canvas, f: &Frame, index: usize, col: Ink) {
     for (j, a) in phy.allocations.iter().enumerate() {
         let y = 557. + j as f32 * 46.;
         if j == index {
-            d.block(x, y - 21., 524., 42., rgb(0x334f73));
+            d.block(x, y - 21., 524., 42., rgb(0x315d54));
             d.block(x, y - 21., 4., 42., col)
         }
         d.mid(1395., y, 22., FG, a.mcs.to_string());
@@ -728,17 +652,7 @@ fn physical(d: &Canvas, f: &Frame, index: usize, col: Ink) {
             format!("{}/{}", a.passed(), a.words),
         );
     }
-    d.txt(
-        x,
-        830.,
-        18.,
-        DIM,
-        d.l(
-            "点击分配行切换星座   /   上下键",
-            "Select a row or use up / down",
-            "Elija una fila o use arriba / abajo",
-        ),
-    );
+    d.txt(x, 830., 18., DIM, d.tr("Select a row or use up / down"));
     d.num(
         x,
         872.,
@@ -769,15 +683,5 @@ fn physical(d: &Canvas, f: &Frame, index: usize, col: Ink) {
             clk.correction_ticks_540mhz, phy.unassigned
         ),
     );
-    d.txt(
-        x,
-        983.,
-        19.,
-        GOLD,
-        d.l(
-            "FEC 仅校验码字，未验证业务内容",
-            "FEC checks codewords only",
-            "FEC solo verifica palabras de código",
-        ),
-    );
+    d.txt(x, 983., 19., GOLD, d.tr("FEC checks codewords only"));
 }

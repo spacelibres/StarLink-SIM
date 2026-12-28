@@ -1,4 +1,6 @@
-# 从帧格定位系统字节
+# 从帧格定位系统字节 · Systematic bytes in the grid
+
+[English](#english) · [首页 / Home](../README.md)
 
 选中第 02 区或 H2 后的分配区，按 B 查看字节结构。按 Page Up、Page Down 或点击左右翻页按钮。B 返回星座。字节偏移从选区的 0 开始，区间左闭右开。记录和子段属于嵌套关系，不能把父行与子行的字节数相加。
 
@@ -8,7 +10,7 @@
 
 计数按来源和物理帧去重。含 L00 的完整帧体，U10 单列。八路回放复用同两份数据。
 
-| H2 完整分配 | 数量 | 系统字节 | CRC24 目录字节 | 记录头字节 | 子段字节 | 零尾字节 | 记录数 | 子段数 |
+| H2 完整分配<br>Complete H2 allocations | 数量<br>Count | 系统字节<br>Systematic B | CRC24 目录字节<br>Directory B | 记录头字节<br>Record header B | 子段字节<br>Child B | 零尾字节<br>Zero tail B | 记录数<br>Records | 子段数<br>Children |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | 480 MS/s | 34 | 422,000 | 336 | 618 | 410,284 | 10,762 | 36 | 348 |
 | 250 MS/s | 43 | 1,049,504 | 792 | 1,678 | 1,017,590 | 29,444 | 133 | 880 |
@@ -32,3 +34,25 @@ U10 另有四个 H2 分配。MCS 66 仅有前 6 个完整码字，共 9,216 / 69
 `cargo test --release --locked --test archive byte_boundaries -- --ignored` 核对 E380 的 32 项系统字节 SHA-256、目录长度、每条记录的头长、偏移、低四位、子段和零尾。另核对 E311 的 9 项 MCS 57 和 92 记录边界。测试文件仅含结构及摘要，运行时接收机不读它们。同源 IQ 的旧实现对照不能替代独立采集。
 
 Lean 的 descriptor_unique 和 children_bounded 验证长度与终止位分解的唯一性，以及给定容量和正长度假设下相邻子段的顺序及上界。Rust 测试覆盖截断、不连续字、错误目录、可选条目位扰动、错误长度和实测容量守恒。形式证明未覆盖浮点接收机、Rust 实现等价性或业务语义。
+
+## English
+
+Select region 02 or an allocation after H2. B alternates between the byte view and constellation. Page Up and Page Down navigate. Byte spans are zero-based, half open, relative to the selected region. A child is included in its parent. Never add the same bytes twice.
+
+The command above opens L02 region 05. Fifty MCS 28 words of 8960 systematic bits give 56000 bytes. The two B8 spans are [0,240) and [240,56000). A six-byte header precedes 125 and 109-byte children in the first. The second header is 67 bytes. There are 45 children and no remaining bytes.
+
+### Counting rules
+
+The table counts physical allocations once, includes the L00 body and excludes U10. The 77 complete allocations contain 27 CRC24 directories and 75 allocations with records. Two MCS 5 allocations have eight directory bytes and 120 zeros each. Tags 80/90/B8 occur 3/24/142 times. The purpose of tags, unknown header bits, child data and trailing zeros remains unconfirmed. No child contents are exported.
+
+The partial U10 has four more allocations. Only six MCS 66 words are complete (9216 of 69120 bytes). The 88-byte directory passes CRC24. A candidate 90 span at [88,156) contains a 64-byte child. Without closure this remains in `prefix_candidates`. No complete word survives in the following MCS 70/71/85. Predicted capacity never fills missing samples.
+
+### Methods and checks
+
+The grid uses Liu Appendix A. Record analysis uses the listed StarlinkBeacon experiments and pinned receiver models. The H1-associated MCS 5 region is counted separately. All 28 control directories pass CRC24. The little-endian field in directory bytes 5 and 6 shifted right by four gives a 163-byte first record in every case, ending at 08 5D. Four optional seven-byte entries at relative [66,94) give 112 entries. E151 checks label alternation, shared upper ID bits, lower-bit relations, order and tail patterns without identifying the associated entity.
+
+For H2, concatenate only consecutive verified whole words from the start. Take K bits each, restart the fixed PN15 model and pack LSB first. STD denotes current labeling. Compare complementary polarity only on a complete allocation with even parity-row weights. Reject ambiguity. Six INV cases involve MCS 10, 12 and 27. Neither a ±1 PN shift nor omission produced a valid directory or closure. This does not estimate a general false-positive rate.
+
+Read the little-endian size at byte 0. CRC24 covers the directory only. In the compact format at offset 5, low nibble 7 occupies two bytes followed by tag 3, which occupies five. After the two-byte F terminator only FF is allowed before CRC. Eight-byte directories are separate. Read records sequentially from the end of the directory or the allocation start. From bit 20, each 12-bit little-endian descriptor holds the last flag in bit zero and a positive length in the high eleven bits. Header bytes are ceil((20+12n)/8). Closure requires a continuous chain within capacity ending exactly or followed by observed zeros. This validates bounds only.
+
+See `control` and `ofdm.allocations[].layout`. The verified prefix and expected capacity are separate. A null zero tail means no confirmed closure or inapplicability, whereas zero means exact use. Systematic hashes cover observed prefixes. Word hashes cover original corrected decisions. The test above compares 32 E380 systematic hashes and directory, record, nibble, child and padding data, plus nine E311 MCS 57/92 boundaries. Fixtures are excluded from runtime and use the same samples. Lean checks descriptor uniqueness and ordered bounds under hypotheses. Rust checks truncation, discontinuities, broken directories, optional-bit mutations, bad lengths and capacity conservation. No implementation equivalence or application meaning is proved.

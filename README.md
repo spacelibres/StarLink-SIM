@@ -1,106 +1,161 @@
-# spacelibre · Starlink Sim 0.1.14
+<img src="assets/icon-primary.svg" width="84" alt="spacelibre">
 
-Rust 桌面回放工具。Windows 本地包中双击 `starlink-sim.exe`。保留同目录的 `data`。不连接 SDR，不需要联网，不发送数据。
+# StarLink-SIM
 
-**双击启动默认打开逐帧图，按 G 返回监测台。** 两份宽带录波齐全时，默认选中 480 MS/s 的 L02。用 M 换文件，左右键切帧，上下键选区域。点击帧格查看实测 I/Q，方括号键逐个资源移动，Z 放大，D 切换幅度，空格逐帧展示。查看 [逐区解释与论文核对](docs/FRAME-GRID.md)。
+**v0.1.15** · Rust 2024 · [中文](#zh) · [English](#en) · [研究文档 / Research](#research) · [版本记录 / Changelog](CHANGELOG.md)
 
-**M28 区域分析**　选择 480 MS/s 的 L06 第 05 区按 B。首页分开显示首片、完整子段和尾片，附描述符复读和头间距核对。Page Down 依次查看区域字节分布、跨帧接续、历史对照、同位置字节对照和子段。C、T 独立分组，终端对应关系未知。离线 frames.html 顶部可展开 Qin 全部 67 项历史分配。参阅 [M28 区域分析和复验](docs/M28.md)。
+离线查看 Ku 波段录播中的 OFDM 资源、星座和校验结果，或按 UTC 回放 S 波段功率谱。所有分析在本机运行。
 
-**从本地 beacon 工程只读复算**　运行 `starlink-sim --beacon-project "<工程根目录>" --source 480 --frame 7 --region 5 --records --page 5`。根目录应包含 `data/downlink_analysis`。程序核对已知 Ku CSV 和 NPY 的 SHA-256 与每对复样本，直接重算，不写外部工程缓存。可另加 `--report <新文件.json>` 导出报告。该入口只载入这份已知 Ku 录波。参见 [频段核对和 C2 字节对照](docs/M28.md)。
+Inspect Ku-band OFDM resources, constellations and checks offline, or replay S-band power spectra on a UTC timeline. Processing stays on the local machine.
 
-**多普勒与 M28**　按 V 查看同帧广播参考点、H3 相容中心、几何多普勒曲线和接收机频偏。黄色为 M28 分配。默认单位 Hz/GHz，只有指定来源及射频载频时才换算为 Hz。见 [M28 对照和接收机定位限制](docs/DOPPLER.md)。此功能使用离线录播。
+![U03 帧格与实测星座 / U03 resource grid and measured constellation](docs/images/grid.png)
 
-**逐帧广播记录**　选中 02 区按 B，翻页查看控制记录长度、可选条目、单元序号、分组和未归类位段。参阅 [28 帧清单与同步复查](docs/BROADCAST.md)。可用 `--records --source 480 --frame 1 --region 2 --page 2` 直达。
+*图 1 · 250 MS/s 录播 U03，第 04 区为 MCS 66。右侧抽取 4000 个实测点。 / Fig. 1 · UT 250 MS/s, U03, region 04. The plot samples 4000 measured points from the MCS 66 allocation.*
 
-**查看字节结构**　选中广播控制或 H2 分配区按 B，使用 Page Up / Page Down 翻页。可检查目录、记录头、子段、零尾与缺失范围。离线图册每帧下方可展开各区。参阅 [字节收支、复核与未知项](docs/BYTE-LAYOUT.md)。
+<a id="zh"></a>
 
-**八路复用**　 奇数通道读取 250 MS/s，偶数通道读取 480 MS/s，各自相隔四分之一段录波。功率、频谱、星座和时间来自样点。两台接收机不共时，不能用这八个窗口统计同时在视卫星。底部 H2 数量按原始录波去重。详见 [OFDM 核验与限制](docs/OFDM.md)。
+## 中文
 
-| 操作 | 功能 |
-| --- | --- |
-| M 或点击顶部模式名 | 循环选择八路复用、视频仿真、250、480 MS/s。视频仿真保留原视频的合成功率和计数 |
-| O 或右上详情切换 | 切换广播状态和 OFDM 分配表。RE? 为未解释的尾部资源数 |
-| 点击分配行或按 ↑ / ↓ | 切换星座。点击时暂停并在八路复用中锁定通道。各行按分配序号显示，超出时取最后一项，M 后数字是实际 MCS |
-| 空格或右上角 | 暂停、继续 |
-| 拖动底部进度条 | 定位并暂停，Home 回到起点 |
-| ← / → | 视频仿真步进 0.25 秒，八路复用步进 0.25 毫秒，单源 IQ 模式跳转到相邻已解码帧并暂停 |
-| 点击通道或数字 1–8 | 锁定通道，R、轮显按钮或再次点击同一行解除 |
-| 点击 IQ 帧行 | 定位到该帧 PSS，列表显示截至该时刻的最近八帧 |
-| P 或点击峰值保持 | 开关峰值曲线 |
-| S 或点击底部倍率 | 0.5、1、2、4 倍。IQ 模式用每秒播放的录波毫秒数标示 |
-| L 或顶部语言 | 简体中文、English、Español |
-| F11 / Esc | 切换或退出全屏 |
+### 从一个可以复现的例子开始
 
-**English** — B shows byte boundaries for control and allocations. Page Up and Page Down change pages. G switches the grid and monitor. On the grid, M switches captures, arrows select frames and regions, D shows magnitude and Z zooms. Eight views repeat two unsynchronized sources. M cycles through replay, video simulation and individual IQ files. O switches state and OFDM. Click a resource row to pause and inspect it. Space resumes, L changes language. Only video simulation has synthetic power and counters.
-
-**Español** — B muestra los límites de control y asignaciones. Re Pág y Av Pág cambian la página. G cambia entre mapa y monitor. M cambia la captura, las flechas eligen trama y zona, D muestra amplitud y Z amplía. Ocho vistas reutilizan dos fuentes sin sincronía. M alterna entre vistas, simulación de vídeo e IQ individual. O cambia entre estado y OFDM. Seleccione una fila para pausar e inspeccionar la asignación. Espacio reanuda y L cambia el idioma. Solo la simulación usa potencia y contadores sintéticos.
-
-## 构建与复现
-
-使用支持 Rust 2024 的近期稳定工具链，本机验证使用 Rust 1.99.1。依赖版本见 Cargo.lock。首次构建需要访问 GitHub 和 crates.io。使用 eframe、wgpu 和操作系统字体。Linux 建议安装 Noto Sans CJK 和 Liberation Sans。未找到中文字体时回退到英文。视频参考尺寸为 1920×1080，建议 16∶9 全屏。
+新克隆不含录播。安装支持 2024 版的 Rust 稳定工具链和系统图形驱动。首次构建需访问 crates.io 和 GitHub。以下命令不要求已有 IQ 文件。演示模式中的频谱、历史和计数来自显示模型，缺少观测的字段留空。程序不采集实时 SDR 数据。
 
 ```sh
-cargo build --locked --release
-cargo run --locked --release -- --data data
-cargo run --locked --release -- --data data --grid --source 480 --frame 3 --region 5
-cargo run --locked --release -- --data data --atlas frames.html
-cargo run --locked --release -- --data data --source 250 --time 28.6 --paused --lang en
-cargo run --locked --release -- --data data --rebuild --report iq-report.json
+git clone https://github.com/spacelibres/StarLink-SIM.git
+cd StarLink-SIM
+cargo build --release --locked
+cargo run --release --locked -- --video --lang zh-CN --time 15.4 --paused
 ```
 
-`--time` 的单位仅在视频仿真（用 --video 启动）中为秒，其余均为毫秒。--ofdm --allocation 2 选择 OFDM 的第 2 行。指定报告路径须为新文件。仅 `--report` 可以使用经过散列核验的索引，`--rebuild` 从原始样点重新解码并写索引，耗时视处理器而定。报告的 GPS 时间保存为十进制字符串。可用 `--shot view.png --time 15.4 --width 1280` 输出静帧，宽度按系统逻辑像素指定。
+![演示模式，未加载 IQ / Display model without IQ](docs/images/demo.png)
 
-## 数据
+*图 2 · 未加载 IQ 的演示窗口。图中的计数不能用于推断接收性能。 / Fig. 2 · Demonstration without IQ. These counters cannot measure reception performance.*
 
-本机包附两份原始输入的本地副本和派生索引，未推送或公开再分发。Git 保存程序、校验参数和仅供测试的归档摘录。首次解码或重建还需以下两个固定版本的模型文件。新克隆可在仓库根目录创建 data 目录并取得 [250 MS/s 发行资产](https://github.com/misaka666/Starlink-Downlink-Analysis/releases/tag/v2.0.0)。
+### 选择输入
+
+- **Ku 单源**。按下方[输入清单](#inputs)取得模型和公开的 250 MS/s 文件，再运行帧格示例。首次重建按固定 SHA-256 检查输入，在本机生成 v9 索引。只加载一份录播也可用，另一来源不会产生实测数据。
+- **Ku 双源**。另需散列匹配的旧版 `data/Starlink_Downlink_IQ.npy`。两份文件都在默认目录且无参数时打开 L02。监测台有 26 个跟踪帧，图册另列两条边界记录。八个窗口交替复用两份异步录播，偏移为各自时长的 0、¼、½、¾。不能把它们当作八路同步测量。
+- **S 波段**。使用 Scott Tilley 2025 年 10 月的 18,405 个 BIN，按每条 UTC 和积分时长索引，读取 1,104,286 条完整谱。末文件保留 46 条，忽略 17,088 个不完整字节。原始文件是功率谱，缺少复数相位，无法从中恢复 Ku 帧、M28 或终端身份。见[回放说明](docs/SBAND.md)。
+
+### 操作
+
+| 视图 | 操作 |
+| --- | --- |
+| 通用 | F2 选择语言，L 循环切换，F11 全屏，Esc 退出菜单或全屏 |
+| 监测台 | M 切换可用来源与模式，G 进入帧格，O 切换状态和分配，空格播放或暂停，S 变速，P 峰值保持，1–8 锁定，R 轮播 |
+| 帧格 | M 换来源，← → 换帧，↑ ↓ 选区，点击格子后用 [ 和 ] 逐点移动，D 切换幅度，Z 放大，空格每 1.5 秒切一帧 |
+| 记录 | 选 02 广播区或分配区后按 B，Page Up / Page Down 翻页，V 查看参考多普勒 |
+| S 波段 | T 输入 UTC，Enter 确认。点击日期、进度条或瀑布图定位，← → 逐条，S 变速，R 循环，Z 切换频宽 |
+
+`--time` 在演示模式中为秒，在 IQ 模式中为毫秒。帧和区域参数从 1 开始，L 编号从 00 开始。旧版 L02 中 H2 使用 BPSK，紧随的 M10 使用 QPSK，每码字 8192 个资源，对应 16384 个编码位。M28 的 C、T 是文件内分组，不能据此判断设备数量或用户位置。见[帧格](docs/FRAME-GRID.md)和 [M28](docs/M28.md)。
+
+<a id="en"></a>
+
+## English
+
+### First run
+
+Clone and build with the commands above using stable Rust with edition 2024 support. The first build fetches crates and the pinned Git dependency. For an English demo use `cargo run --release --locked -- --video --lang en --time 15.4 --paused`. No captures ship here. The demo models power, history and counters. Missing observations stay blank. The app does not connect to an SDR.
+
+### Choosing data
+
+- **One Ku capture.** Fetch the models and UT file below. Rebuilding validates the input hashes and creates local v9 indices. A second capture is optional.
+- **Two Ku captures.** Supply the pinned Legacy NPY as well. With both captures and no arguments the app opens L02. The monitor has 26 tracked frames. The atlas adds two edge entries. Eight views alternate the two asynchronous sources, with offsets of 0, ¼, ½ and ¾ of each duration. They do not constitute eight simultaneous measurements.
+- **S band.** The October 2025 Scott Tilley archive has 18,405 files and 1,104,286 complete spectra. Replay uses each UTC start and integration duration. Forty-six records survive in the last file. The remaining 17,088 bytes are incomplete. Power alone cannot recover complex phase, Ku frames, M28 or terminal identity. See the [S-band guide](docs/SBAND.md).
+
+![单源监测台 / Single-source IQ monitor](docs/images/utc.png)
+
+*图 3 · UT 单源，文件内时刻 28.6 ms。 / Fig. 3 · Single UT capture at 28.6 ms of file time.*
+
+### Controls
+
+| View | Action |
+| --- | --- |
+| All | F2 selects a locale, L cycles, F11 toggles fullscreen, Esc closes the picker or fullscreen |
+| Monitor | M cycles available modes, G opens the grid, O switches state and allocations, Space toggles playback, S changes speed, P holds peaks, 1–8 pin views and R resumes rotation |
+| Grid | M switches captures. Left/right select frames, up/down select regions. Click a cell and step with [ and ]. D switches magnitude, Z zooms, Space advances every 1.5 seconds |
+| Records | Select region 02 or an allocation. B shows bytes. Page Up and Page Down navigate. V shows reference Doppler |
+| S band | T accepts UTC, Enter confirms. Select a day, timeline or waterfall position. Left/right step, S changes speed, R loops, Z changes span |
+
+`--time` uses demo seconds or IQ milliseconds. CLI frames and regions are one-based. Legacy labels start at L00. In L02 the BPSK H2 header precedes QPSK M10, with 8192 resources for 16384 coded bits per word. M28 groups C and T are local to a file. Neither device count nor user position follows. See the [grid](docs/FRAME-GRID.md#english) and [M28](docs/M28.md#english).
+
+<a id="inputs"></a>
+
+## 输入与复现 / Inputs and reproduction
+
+以下下载命令只获取公开的模型与 UT 录播，建议在新克隆中运行。Windows PowerShell 可用 `curl.exe`。旧版 480 MS/s 文件不随仓库提供。文件名、校验值及检验范围见[数据来源](docs/SCIENCE.md)。
+
+Run these downloads in a fresh checkout. They fetch the public models and UT capture only. Use `curl.exe` in Windows PowerShell. Supply the archived 480 MS/s file separately if available. Check [provenance and digests](docs/SCIENCE.md#english).
 
 ```sh
 curl -fL --create-dirs -o data/ar4ja_observed_mcs.json https://raw.githubusercontent.com/yyisahandsomeboy/starlink_phy/e03a975ef91f2ee4e3149da27a5daede5d6b304f/matlab/protocol_receiver/models/ar4ja_observed_mcs.json
 curl -fL --create-dirs -o data/ar4ja_effective_rows.json https://raw.githubusercontent.com/yyisahandsomeboy/starlink_phy/e03a975ef91f2ee4e3149da27a5daede5d6b304f/matlab/protocol_receiver/models/ar4ja_effective_rows.json
 curl -fL --create-dirs -o data/Starlink_Downlink_IQ_250MSps.bin https://github.com/misaka666/Starlink-Downlink-Analysis/releases/download/v2.0.0/Starlink_Downlink_IQ_250MSps.bin
+cargo run --release --locked -- --data data --rebuild
+cargo run --release --locked -- --grid --source 250 --frame 3 --region 4 --lang zh-CN
+cargo run --release --locked -- --source 250 --time 28.6 --lang en --paused
+cargo run --release --locked -- --atlas frames.html --report iq-report.json
 ```
 
-旧版 NPY 使用本地已存档的 `data/Starlink_Downlink_IQ.npy`。[旧发行页](https://github.com/misaka666/Starlink-Downlink-Analysis/releases/tag/v1.0.0) 此次查询没有可下载附件。也可用 `--data` 指向已有目录。只提供一份时，另一来源的字段留空。没有录波时仅可查看仿真曲线。校验不符的文件不会参与回放。
+HTML 和 JSON 均须指定新文件名。以下示例分别需要旧版录播、已验证的 CSV/NPY 工程或 S 波段档案。替换尖括号中的本地路径。
 
-[研究与验证记录](docs/SCIENCE.md) · [版本记录](CHANGELOG.md) · [形式证明](formal/Downlink.lean)
-
-## 星盾 S 波段桌面回放
-
-双击本机星盾包里的 `Starshield.exe`。同目录的 `starshield.path` 只有一行 UTF-8 原始录播目录，支持相对可执行文件的路径。也可直接从现有 Rust 工程运行，命令行模式下省略 `--utc` 将从首条记录播放。
+Use new output paths for HTML and JSON. The examples below require the Legacy file, a verified CSV/NPY project or the S-band archive, respectively. Replace paths in angle brackets.
 
 ```sh
-cargo run --offline --release --locked -- --starshield "<starshield_sband>" --utc 2025-10-12T00:27:15.526Z
+cargo run --release --locked -- --records --source 480 --frame 7 --region 5 --page 5
+cargo run --release --locked -- --beacon-project "<project>" --source 480 --frame 3 --region 5
+cargo run --release --locked -- --starshield "<starshield_sband>" --utc 2025-10-12T00:27:15.526Z
 ```
 
-- 空格播放或暂停，左右键逐条查看，PageUp / PageDown 前后移动一分钟，Home / End 跳至首尾。S 循环切换 1、2、5、10、30、60、300 倍速，R 切换循环。播放结束后按空格从头重播。
-- 日期按钮保留当天时刻并限制在有效区间。拖动日期下方的进度条选择当天时间。点击瀑布图精确定位，指针显示该时刻最近频率通道的单条读数。T 输入当天 UTC 时间，如 `00:27:15.526`，也可以粘贴完整时间戳 `2025-10-12T00:27:15.526Z`，按 Enter 确认。定位后暂停。Z 在 100 kHz 和完整 520.834 kHz 间切换。L 切换中文、英语和西班牙语，F11 切换全屏。
-- 只读访问原始 BIN。采用逐条 UTC 和积分长度，左闭右开，重叠时取较晚开始的记录。末文件保留 46 条完整记录。功率谱来自实际记录，播放加速时屏幕可能跳过短记录，可暂停逐条查看。时间缺口保留，灰带表示无记录，文件损坏会报错。
-- 瀑布图每列取 1 秒时间格中点覆盖的记录，每个频率格显示最大值，色标截在 0 至 30 dB。短记录可能未覆盖格中点。下方单条谱按当前时刻读取，纵轴最低 −10 dB。数值相对各条线性功率中位值，局部峰门限沿用对数功率中位值加 14 dB。右侧按完整频带统计并列出最强的四个合格峰。通道及文件号从零起算，记录和文件内行号从一起算。仅回放功率谱，不推断单颗卫星或终端身份。
-- `formal/Downlink.lean` 的 `sband_` 定理验证相邻时间区间、缺口及通道中心的数学边界和间隔。Rust 时间定位、浮点和绘图实现通过测试另行检查。
+## 语言 / Languages
 
-## 独立 S 波段频谱工具
+![语言选择器 / Language picker](docs/images/locale.png)
 
-`examples/sband.rs` 可离线处理 2025 年 10 月的 Starshield 单站功率谱档案。输入为 18,405 个带逐记录头的 BIN 文件。它与 Ku 复基带回放分开运行，不需要轨道或外部目录。将下列路径替换为原始文件目录和一个新的本地输出目录。
+简体中文 `zh-CN` · English `en` · Español `es` · 繁體中文 `zh-TW` · 日本語 `ja` · 한국어 `ko` · Português `pt` · Français `fr` · Deutsch `de` · Italiano `it` · Русский `ru` · العربية `ar` · हिन्दी `hi` · Bahasa Indonesia `id` · Tiếng Việt `vi` · ไทย `th` · Türkçe `tr` · Nederlands `nl` · Polski `pl` · فارسی `fa` · Українська `uk` · עברית `he` · Bahasa Melayu `ms`
 
-```sh
-cargo run --offline --release --locked --example sband -- scan "<starshield_sband>" "<output>"
-cargo run --offline --release --locked --example sband -- report "<starshield_sband>" "<output>"
-cargo test --offline --release --locked --example sband
-```
+桌面端提供 23 个区域语言选项，简体与繁体分列。F2 直接选择，或用 `--lang` 指定。沿用 [VI 语言表](https://github.com/spacelibres/vi/blob/b9d766e3eb4dd8cef87d97f5792703ecab24a2b2/i18n.js) 的 22 项并增加马来语。专业缩写、单位和部分公式通用。技术说明有精简，未逐语种完成母语审校。科学坐标与表格保持原方向。HTML 导出为中英对照说明，命令行和 JSON 字段使用固定标识符。
 
-打开输出目录的 `report/index.html`。报告独立运行并内含每日强信号窗口。CSV 包含按文件、按日、按五分钟、按频带、异常时间和拟合片段的统计。中间文件中的时间以 2025 年 10 月 1 日 UTC 零点起的毫秒数表示。第二步更新指定输出目录的报告。原始频谱没有相位或绝对校准，不能用于 IQ 解调或单独认定具体卫星。
+The desktop offers 23 locale choices, including both Chinese scripts. Choose with F2 or `--lang`. We use the 22 VI locales plus Malay. Technical abbreviations, units and some equations are shared. Some labels use condensed notation. Native-speaker review is incomplete. Scientific axes and table order stay fixed. HTML reports include Chinese and English guidance. CLI switches and JSON identifiers remain stable.
 
-## 验证与发行
+字体依赖操作系统。Linux 建议安装 Liberation Sans、DejaVu Sans Mono 和 Noto 的 CJK、阿拉伯文、希伯来文、天城文和泰文字体。缺少字形时请检查 [字体路径](src/paint.rs)。/ Font coverage depends on system fonts. On Linux install Liberation Sans, DejaVu Sans Mono and Noto for CJK, Arabic, Hebrew, Devanagari and Thai. See the [font paths](src/paint.rs).
+
+<a id="research"></a>
+
+## 研究文档 / Research
+
+| 中文 | English |
+| --- | --- |
+| [来源、频谱与验证范围](docs/SCIENCE.md) | [Provenance, spectrum and validation](docs/SCIENCE.md#english) |
+| [双源与八路回放](docs/OFDM.md) | [Two captures and eight views](docs/OFDM.md#english) |
+| [帧格与区域](docs/FRAME-GRID.md) | [Grid and region dictionary](docs/FRAME-GRID.md#english) |
+| [广播目录和未归类位段](docs/BROADCAST.md) | [Broadcast records and unmapped bits](docs/BROADCAST.md#english) |
+| [字节边界](docs/BYTE-LAYOUT.md) | [Byte accounting](docs/BYTE-LAYOUT.md#english) |
+| [M28 分片与证据限制](docs/M28.md) | [M28 fragments and limits](docs/M28.md#english) |
+| [多普勒与几何假设](docs/DOPPLER.md) | [Doppler and reference geometry](docs/DOPPLER.md#english) |
+| [S 波段回放](docs/SBAND.md) | [S-band replay](docs/SBAND.md#english) |
+| [第三方来源及许可](docs/NOTICES.md) | [Third-party notices](docs/NOTICES.md#english) |
+
+## 验证 / Verification
 
 ```sh
 cargo fmt --check
+cargo clippy --locked --release --all-targets -- -D warnings
 cargo test --release --locked
-cargo test --release --locked -- --include-ignored --skip annotated_release --skip all_recordings --skip local_player_controls
+cargo test --release --locked --example sband
+cargo test --release --locked --test release -- --ignored
 cd formal
 lake exe cache get
 lake build
-cd ..
-cargo test --release --locked --test release -- --ignored
 ```
 
-第三条要求本机具备两份 Ku 录波。如另有 S 波段数据，设置环境变量 `SBAND_ROOT` 为原始目录、`SBAND_SCAN` 为独立扫描的 `spectra.txt` 路径，去掉最后两个跳过选项即可验证播放器和全量记录。最后一条要求干净仓库及完整注释标签历史。每个里程碑先递增 Cargo.toml 的补丁位，同步 Cargo.lock 和 CHANGELOG.md，通过测试再提交并创建同号注释标签。发布检查对比各版本的 Cargo.toml、标签对象、父提交及版本连续性。已发布标签保持不变。CI 定义在 .github/workflows/verify.yml。
+标签检查需干净工作树和完整注释标签历史。另在仓库根目录使用下列命令验证两份固定 Ku 数据，S 波段测试见专页。持续集成流程见 [verify.yml](.github/workflows/verify.yml)。[Lean 文件](formal/Downlink.lean) 的 33 条定理或引理只覆盖所列数学命题，不证明接收机、浮点实现、卫星身份或业务含义。
+
+The tag check requires a clean full clone with annotated releases. In the repository root, the additional command below exercises both pinned Ku captures. S-band tests are described separately. See [CI](.github/workflows/verify.yml). The 33 theorems or lemmas in [Lean](formal/Downlink.lean) cover the stated mathematical claims only. They do not certify the receiver, floating-point implementation, satellite identity or service semantics.
+
+```sh
+cargo test --release --locked -- --include-ignored --skip annotated_release --skip all_recordings --skip local_player_controls
+```
+
+图 1、3 为 UT 数据的可视化，作者 Wenkai Qin、Mark L. Psiaki、John R. Bowman、Todd E. Humphreys，2026，[来源及 CC BY 4.0](docs/NOTICES.md)。图 2、4 无录播输入。图标和主配色来自 [spacelibre VI](https://github.com/spacelibres/vi)。
+
+Figures 1 and 3 visualize UT data by Wenkai Qin, Mark L. Psiaki, John R. Bowman and Todd E. Humphreys (2026), [source and CC BY 4.0](docs/NOTICES.md#english). Figures 2 and 4 require no recording. The mark and primary colors follow [spacelibre VI](https://github.com/spacelibres/vi).

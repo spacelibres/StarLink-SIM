@@ -2,6 +2,7 @@
 mod atlas;
 mod display;
 mod export;
+mod i18n;
 mod paint;
 mod replay;
 mod scene;
@@ -18,6 +19,7 @@ struct App {
     logo: TextureHandle,
     lang: usize,
     cjk: bool,
+    languages: bool,
     source: usize,
     eight: bool,
     bands: replay::Replay,
@@ -42,11 +44,10 @@ fn flag(key: &str) -> bool {
 impl App {
     fn new(ctx: &Context, captures: Vec<Capture>, im: ColorImage) -> Self {
         let cjk = fonts(ctx);
-        let lang = match arg("--lang").as_deref() {
-            Some("es") => 2,
-            Some("en") => 1,
-            _ => usize::from(!cjk),
-        };
+        let lang = arg("--lang")
+            .as_deref()
+            .and_then(i18n::resolve)
+            .unwrap_or(usize::from(!cjk));
         let source = arg("--source")
             .and_then(|v| {
                 captures
@@ -81,6 +82,7 @@ impl App {
             logo: ctx.load_texture("spacelibre", im, TextureOptions::LINEAR),
             lang,
             cjk,
+            languages: flag("--languages"),
             source,
             time: 0.,
             playing: !flag("--paused") && !flag("--shot"),
@@ -161,11 +163,28 @@ impl App {
                 .interact(d.area(x, y, w, h), Id::unique(id), Sense::click())
                 .on_hover_cursor(CursorIcon::PointingHand);
             if resp.hovered() {
-                d.block(x, y, w, h, rgb(0x273d58));
+                d.block(x, y, w, h, rgb(0x215148));
             }
             resp.on_hover_text(tip).clicked()
         };
         let key = |k| ctx.input(|i| i.key_pressed(k));
+        if key(Key::F2) {
+            self.languages = !self.languages;
+            self.last = Instant::now()
+        }
+        if self.languages {
+            let choice = i18n::menu(ui, &d, &self.logo);
+            if let Some(i) = choice {
+                self.lang = i
+            }
+            if choice.is_some() || key(Key::Escape) {
+                self.languages = false;
+                self.last = Instant::now();
+                ctx.request_repaint()
+            }
+            self.finish_draw(&ctx);
+            return;
+        }
         if key(Key::F11) || key(Key::Escape) && self.fullscreen {
             self.fullscreen = !self.fullscreen;
             ctx.send_viewport_cmd(ViewportCommand::Fullscreen(self.fullscreen));
@@ -175,10 +194,8 @@ impl App {
             let dt = now.duration_since(self.last).as_secs_f64();
             self.last = now;
             if player.draw(ui, &d, &self.logo, &mut self.playing, dt) {
-                self.lang = (self.lang + 1) % 3;
-                if self.lang == 0 && !self.cjk {
-                    self.lang = 1
-                }
+                self.lang = crate::i18n::next(self.lang, self.cjk);
+                ctx.request_repaint();
                 ctx.request_repaint();
             }
             self.finish_draw(&ctx);
@@ -193,7 +210,7 @@ impl App {
                         1034.,
                         286.,
                         42.,
-                        d.l("打开帧格", "Open frame grid", "Abrir mapa"),
+                        d.tr("Open frame grid"),
                     ))
         {
             if self.atlas.open {
@@ -221,37 +238,13 @@ impl App {
             self.finish_draw(&ctx);
             return;
         }
-        if key(Key::Space)
-            || click(
-                "play",
-                1728.,
-                10.,
-                176.,
-                49.,
-                d.l(
-                    "播放 / 暂停   Space",
-                    "Play / pause   Space",
-                    "Reproducir / pausar   Space",
-                ),
-            )
-        {
+        if key(Key::Space) || click("play", 1728., 10., 176., 49., d.tr("Play / pause   Space")) {
             self.last = Instant::now();
             self.playing = !self.playing
         }
-        if key(Key::L)
-            || click(
-                "language",
-                1610.,
-                10.,
-                104.,
-                49.,
-                "中文  /  English  /  Español   [L]",
-            )
-        {
-            self.lang = (self.lang + 1) % 3;
-            if self.lang == 0 && !self.cjk {
-                self.lang = 1
-            }
+        if key(Key::L) || click("language", 1610., 10., 104., 49., "L   /   F2   ·   23") {
+            self.lang = crate::i18n::next(self.lang, self.cjk);
+            ctx.request_repaint();
         }
         if key(Key::M)
             || click(
@@ -260,57 +253,18 @@ impl App {
                 10.,
                 213.,
                 49.,
-                d.l(
-                    "切换视频仿真与原始 IQ 录波   M",
-                    "Switch simulation / raw IQ   M",
-                    "Cambiar simulación / IQ   M",
-                ),
+                d.tr("Switch simulation / raw IQ   M"),
             )
         {
             self.switch()
         }
-        if key(Key::O)
-            || click(
-                "ofdm",
-                1748.,
-                91.,
-                138.,
-                40.,
-                d.l("切换广播和 OFDM", "State / OFDM", "Datos / OFDM"),
-            )
-        {
+        if key(Key::O) || click("ofdm", 1748., 91., 138., 40., d.tr("State / OFDM")) {
             self.ofdm = !self.ofdm;
         }
-        if key(Key::P)
-            || click(
-                "hold",
-                1062.,
-                85.,
-                177.,
-                43.,
-                d.l(
-                    "切换峰值保持   P",
-                    "Toggle peak hold   P",
-                    "Retener picos   P",
-                ),
-            )
-        {
+        if key(Key::P) || click("hold", 1062., 85., 177., 43., d.tr("Toggle peak hold   P")) {
             self.hold = !self.hold
         }
-        if key(Key::R)
-            || click(
-                "rotate",
-                1634.,
-                87.,
-                105.,
-                49.,
-                d.l(
-                    "恢复轮显   R",
-                    "Resume rotation   R",
-                    "Reanudar rotación   R",
-                ),
-            )
-        {
+        if key(Key::R) || click("rotate", 1634., 87., 105., 49., d.tr("Resume rotation   R")) {
             self.pin = None
         }
         if key(Key::ArrowRight) {
@@ -321,16 +275,7 @@ impl App {
         if key(Key::Home) {
             self.time = 0.;
         }
-        if key(Key::S)
-            || click(
-                "rate",
-                1330.,
-                1035.,
-                139.,
-                40.,
-                d.l("切换速度   S", "Playback speed   S", "Velocidad   S"),
-            )
-        {
+        if key(Key::S) || click("rate", 1330., 1035., 139., 40., d.tr("Playback speed   S")) {
             self.rate = (self.rate + 1) % 4;
         }
         if self.source == 0 {
@@ -457,7 +402,7 @@ impl App {
             34.,
             if d.lang == 0 { 36. } else { 30. },
             FG,
-            d.l("宽带下行监测", "Downlink monitor", "Monitor de enlace"),
+            "StarLink-SIM",
         );
         if let Some(raw) = c {
             d.num(
@@ -474,29 +419,19 @@ impl App {
             d.num(963., 35., 21., MINT, "SHA-256 OK");
         } else if self.eight {
             d.num(395., 35., 22., FG, "IQ   /   250 + 480 MS/s");
-            d.txt(
-                765.,
-                35.,
-                21.,
-                GOLD,
-                d.l(
-                    "两份录波复用，非同步",
-                    "2 sources · unsynced",
-                    "2 fuentes sin sincronía",
-                ),
-            );
+            d.txt(765., 35., 21., GOLD, d.tr("2 sources · unsynced"));
         } else {
             d.num(395., 35., 24., FG, "IW 48DR  /  J11");
             d.line(620., 17., 620., 52., 1.5, GRID);
             d.num(654., 35., 23., FG, "2 GHz  /  1228.8 MHz  /  2.4576 GS/s");
         }
-        d.block(1160., 10., 213., 49., rgb(0x253953));
+        d.block(1160., 10., 213., 49., rgb(0x1a4039));
         let mode = c.map_or_else(
             || {
                 if self.eight {
-                    d.l("八路复用", "8 IQ views", "8 vistas IQ")
+                    d.tr("8 IQ views")
                 } else {
-                    d.l("视频仿真", "Simulation", "Simulación")
+                    d.tr("Simulation")
                 }
                 .to_owned()
             },
@@ -521,9 +456,9 @@ impl App {
             20.,
             DIM,
             if c.is_some() {
-                d.l("帧", "Frame", "Trama")
+                d.tr("Frame")
             } else {
-                d.l("当前帧", "Current", "Actual")
+                d.tr("Current")
             },
         );
         d.num(
@@ -540,14 +475,14 @@ impl App {
             },
         );
         d.line(1605., 17., 1605., 52., 1.2, GRID);
-        d.mid(1663., 35., 21., FG, ["中文", "EN", "ES"][self.lang]);
+        d.mid(1663., 35., 21., FG, crate::i18n::LANGS[self.lang].short);
         d.block(
             1728.,
             10.,
             176.,
             49.,
             if self.playing {
-                rgb(0x16504c)
+                rgb(0x165044)
             } else {
                 rgb(0x58432a)
             },
@@ -570,9 +505,9 @@ impl App {
             21.,
             pc,
             if self.playing {
-                d.l("回放中", "Playing", "Activo")
+                d.tr("Playing")
             } else {
-                d.l("已暂停", "Paused", "Pausa")
+                d.tr("Paused")
             },
         );
         display::spectrum(
@@ -609,13 +544,7 @@ impl App {
         );
         let y = 1054.;
         if let Some(c) = c {
-            d.txt(
-                37.,
-                y,
-                20.,
-                DIM,
-                d.l("频谱快照", "FFT window", "Ventana FFT"),
-            );
+            d.txt(37., y, 20., DIM, d.tr("FFT window"));
             d.num(
                 208.,
                 y,
@@ -623,15 +552,9 @@ impl App {
                 FG,
                 format!("{} / {}", c.index(t) + 1, c.power.len()),
             );
-            d.txt(450., y, 20., DIM, d.l("有效广播", "Decoded", "Válidas"));
+            d.txt(450., y, 20., DIM, d.tr("Decoded"));
             d.num(595., y, 23., MINT, c.frames.len());
-            d.txt(
-                705.,
-                y,
-                20.,
-                DIM,
-                d.l("未通过窗口", "Rejected windows", "Ventanas fallidas"),
-            );
+            d.txt(705., y, 20., DIM, d.tr("Rejected windows"));
             d.num(923., y, 22., FG, c.rejected.len());
             d.num(1040., y, 20., DIM, "PL 1024");
         } else if self.eight {
@@ -640,42 +563,26 @@ impl App {
             let (passed, total) = frames
                 .flat_map(|f| &f.ofdm.allocations)
                 .fold((0, 0), |(p, n), a| (p + a.passed(), n + a.words));
-            d.txt(
-                35.,
-                y,
-                21.,
-                DIM,
-                d.l("原始帧", "Source frames", "Tramas fuente"),
-            );
+            d.txt(35., y, 21., DIM, d.tr("Source frames"));
             d.num(219., y, 23., FG, n);
             d.num(305., y, 22., MINT, format!("H2 FEC   {passed} / {total}"));
-            d.txt(
-                665.,
-                y,
-                21.,
-                DIM,
-                d.l(
-                    "所选通道源时刻",
-                    "Selected source time",
-                    "Tiempo de la fuente",
-                ),
-            );
+            d.txt(665., y, 21., DIM, d.tr("Selected source time"));
             let (_, ms) = replay::cursor(&self.captures, selected, t);
             d.num(937., y, 22., FG, format!("{ms:.6} ms"));
         } else {
             let [snap, pairs, broadcast] = scene::counters(t);
             for (x, title, v) in [
-                (36., d.l("频谱快照", "Snapshots", "Espectros"), snap),
-                (268., d.l("星座配对", "I/Q pairs", "Pares IQ"), pairs),
-                (500., d.l("有效广播", "Broadcasts", "Mensajes"), broadcast),
-                (739., d.l("漏读", "Missed", "Perdidos"), 0),
-                (925., d.l("拒收", "Rejected", "Rechazos"), 0),
+                (36., d.tr("Snapshots"), snap),
+                (268., d.tr("I/Q pairs"), pairs),
+                (500., d.tr("Broadcasts"), broadcast),
+                (739., d.tr("Missed"), 0),
+                (925., d.tr("Rejected"), 0),
             ] {
                 d.txt(x, y, 20., DIM, title);
                 d.num(x + 124., y, 22., if x == 500. { MINT } else { FG }, v)
             }
             d.num(1110., y, 20., DIM, "PL 1024");
-            d.txt(1225., y, 19., GOLD, d.l("仿真值", "Sim.", "Sim."));
+            d.txt(1225., y, 19., GOLD, d.tr("Sim."));
         }
         d.mid(
             1397.,
@@ -690,21 +597,9 @@ impl App {
         );
         if !self.captures.is_empty() {
             d.block(1485., 1034., 286., 42., PANEL);
-            d.mid(
-                1628.,
-                1054.,
-                20.,
-                MINT,
-                d.l("逐帧帧格图   [G]", "Frame grid   [G]", "Mapa de trama  [G]"),
-            );
+            d.mid(1628., 1054., 20., MINT, d.tr("Frame grid   [G]"));
         } else {
-            d.txt(
-                1497.,
-                1054.,
-                19.,
-                GOLD,
-                d.l("缺少录波", "Missing IQ", "Falta IQ"),
-            )
+            d.txt(1497., 1054., 19., GOLD, d.tr("Missing IQ"))
         }
         d.num(1798., y, 19., DIM, concat!("v", env!("CARGO_PKG_VERSION")));
         self.finish_draw(&ctx);
@@ -753,6 +648,12 @@ fn rf_setting() -> anyhow::Result<Option<(Profile, f64)>> {
     Ok(Some((profile, hz)))
 }
 fn main() -> anyhow::Result<()> {
+    if flag("--lang") {
+        anyhow::ensure!(
+            arg("--lang").as_deref().and_then(i18n::resolve).is_some(),
+            "unknown --lang"
+        )
+    }
     let rf = rf_setting()?;
     let exe = std::env::current_exe()?;
     let sidecar = exe.with_file_name("starshield.path");
@@ -914,7 +815,7 @@ fn desktop(captures: Vec<Capture>, shield: Option<shield::Player>) -> anyhow::Re
     };
     eframe::run_native(
         concat!(
-            "spacelibre   /   Starlink Sim   v",
+            "spacelibre   /   StarLink-SIM   v",
             env!("CARGO_PKG_VERSION")
         ),
         opts,

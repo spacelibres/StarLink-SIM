@@ -689,3 +689,49 @@ fn archive_separates_replay_from_qin() {
         serde_json::from_str(include_str!("../assets/m28-history.json")).unwrap();
     assert_eq!(json!(h), projected);
 }
+#[test]
+#[ignore = "requires pinned Legacy IQ"]
+fn m10_and_header_constellations() {
+    // Equalized, reference-removed grid samples. No sliced symbols or
+    // allocation-specific gain estimates. Thresholds apply only to this input.
+    let moments = |z: &[[f32; 2]]| {
+        let (mut energy, mut p2, mut p4) = (0., [0.; 2], [0.; 2]);
+        for &[i, q] in z {
+            let (i, q) = (i as f64, q as f64);
+            let p = i * i + q * q;
+            if p == 0. {
+                continue;
+            }
+            energy += p;
+            let (x, y) = (i * i - q * q, 2. * i * q);
+            p2[0] += x;
+            p2[1] += y;
+            p4[0] += (x * x - y * y) / p;
+            p4[1] += 2. * x * y / p;
+        }
+        [p2, p4].map(|v| v[0].hypot(v[1]) / energy)
+    };
+    let c = starlink_sim::load(
+        std::path::Path::new("data"),
+        starlink_sim::Profile::Legacy,
+        false,
+    )
+    .unwrap();
+    let mut counts = vec![];
+    for (i, f) in c.atlas().enumerate() {
+        let p = &f.ofdm;
+        for a in p.allocations.iter().filter(|a| a.mcs == 10) {
+            assert_eq!(a.modulation, "QPSK");
+            assert_eq!((a.coded_bits, a.resources_per_word), (16384, 8192));
+            assert_eq!(a.passed(), a.words);
+            assert_eq!(a.stop - a.start, 8192 * a.words);
+            assert!(moments(&f.grid.iq[p.h2_start..p.h2_end])[0] > 0.95);
+            for word in f.grid.iq[a.start..a.stop].as_chunks::<8192>().0 {
+                let [m2, m4] = moments(word);
+                assert!(m2 < 0.05 && m4 > 0.85, "L{i:02} {m2} {m4}");
+            }
+            counts.push((i, a.words));
+        }
+    }
+    assert_eq!(counts, [(2, 1), (6, 1), (10, 7), (14, 1)]);
+}

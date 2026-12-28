@@ -1,4 +1,6 @@
-# 逐帧广播记录与剩余位段
+# 逐帧广播记录与剩余位段 · Broadcast records and unmapped bits
+
+[English](#english) · [首页 / Home](../README.md)
 
 在帧格选择第 02 区，按 B 打开广播记录。Page Down 和 Page Up 依次切换目录、条目、分组、未归类位段。按左右键切帧。直达示例为 `starlink-sim --records --source 250 --frame 1 --region 2 --page 3`。离线 frames.html 中展开各帧的第 02 区可查看同一证据。
 
@@ -6,7 +8,7 @@
 
 每帧容量为 H1 码字数乘 128 字节。L 的目录占 32 字节，记录标签依次为 00、08 5D、02、01。U 的目录占 24 字节，依次为 00、08 5D、01。表中长度列不含目录或零填充。目录加所有记录再加零填充等于容量。L00 的 PSS 起点为外推，U10 的后续 H2 部分截断。两者的广播区均完整。
 
-| 帧 | 帧号 F | 容量 B | 各条长度 B | 零填充 B | 单元 / 组 | 待归类位数 |
+| 帧<br>Frame | 帧号 F<br>Counter F | 容量 B<br>Capacity, B | 各条长度 B<br>Record lengths, B | 零填充 B<br>Padding, B | 单元 / 组<br>Units / groups | 待归类位数<br>Unmapped bits |
 |---|---:|---:|---|---:|---:|---:|
 | L00 | 4333 | 768 | 163 + 13 + 386 + 51 | 123 | 5 / 2 | 3775 |
 | L01 | 4334 | 768 | 163 + 13 + 385 + 65 | 110 | 7 / 3 | 3839 |
@@ -39,7 +41,7 @@
 
 28 个广播区共有 16,512 字节。其中目录 816 字节，102 条记录 13,530 字节，零填充 2,166 字节。记录内共有 71,290 位尚未归类。偏移按每条记录的起点归零，左闭右开，字节内低位在先。待归类计数排除了格式标志、重复值和候选切片等已定位字段，不能将差额当成已理解的业务位数。这里只统计 H1 后的广播区。H2 单独见[分配字节核验](BYTE-LAYOUT.md)。
 
-| 标签 | 记录数 | 待归类位数 | 已验证的关系 |
+| 标签<br>Tag | 记录数<br>Records | 待归类位数<br>Unmapped bits | 已验证的关系<br>Observed relation |
 |---|---:|---:|---|
 | 00 | 28 | 11,872 | 卫星状态、首记录时钟、布局选择、四个可选条目、参考点候选 |
 | 08 5D | 28 | 1,216 | 内长为 8 或 16，一个或两个八字节项，末字节为零。首四字节用小端读取 |
@@ -50,7 +52,7 @@
 
 480 MS/s 的 18 帧连续，F 从 4333 增至 4350。按 F 对 4 取余，02 的长度与差值分别如下。查看全样本后做回顾性检查，用 L00–L03 建表，L04–L17 的二元组命中 14/14。相位移动 1、2、3 时各命中 0/14。该规律没有参与接收或选择边界，也没有独立旧版录波验证。250 MS/s 未观测到 02，不能跨版本套用。
 
-| F mod 4 | 02 字节数 | 差值 | 样本数 |
+| F mod 4 | 02 字节数<br>02 length, B | 差值<br>Difference | 样本数<br>Samples |
 |---:|---:|---:|---:|
 | 0 | 85 | +836 | 4 |
 | 1 | 386 | +832 | 5 |
@@ -63,10 +65,29 @@
 
 ## 同步候选复查
 
-`cargo run --locked --release --example window_audit -- target/windows-new.json` 读取固定哈希的 250 MS/s 文件。以 480 MS/s 网格的 38 个名义窗口为基准，将搜索范围从 ±100 扩到 ±400 个网格样点，借用最近已验收帧的频偏。依次试验相关峰、邻帧投影时刻、相关峰重新拟合。最后一个截断窗口未做第三项。28 个原先未通过的窗口三项均未通过接收机检查。原有 10 个正例前两项都通过，重拟合为 9/9。正例允许使用其自身的参数，作用是检查重放一致性。此分析既不能排除其他频偏和波形，也不能将这些窗口直接判为丢帧。详细结果在本机发行包的 windows7.json。
+`cargo run --locked --release --example window_audit -- target/windows-new.json` 读取固定哈希的 250 MS/s 文件。以 480 MS/s 网格的 38 个名义窗口为基准，将搜索范围从 ±100 扩到 ±400 个网格样点，借用最近已验收帧的频偏。依次试验相关峰、邻帧投影时刻、相关峰重新拟合。最后一个截断窗口未做第三项。28 个原先未通过的窗口三项均未通过接收机检查。原有 10 个正例前两项都通过，重拟合为 9/9。正例允许使用其自身的参数，作用是检查重放一致性。此分析既不能排除其他频偏和波形，也不能将这些窗口直接判为丢帧。结果写入命令指定的新文件。
 
 ## 依据与复现
 
 [论文](https://arxiv.org/abs/2610.29387v2) 和[作者公开代码](https://github.com/yyisahandsomeboy/starlink_phy) 用于物理层背景。广播层使用本地 StarlinkBeacon 的 E100、E101、E137、E141、E151、E157、E158 和 E160。归档测试摘录仅含结构字段及校验摘要。运行时不读这些测试数据。通过 `cargo test --locked --release --test archive broadcast_inventory -- --ignored` 复核各帧的边界、计数、分组和字段。原始归档与当前计算共享采样，不能视为独立采集。
 
 Lean 的 padding_unique 和 unit_key_bound 分别证明给定容量与记录长度时填充长度唯一、60 位单元内的十四位字段位于尾表之前。Rust 另测坏目录、越界、末尾非零、计数和尾表扰动。形式证明没有覆盖整套接收机，也没有证明协议语义。
+
+## English
+
+Select region 02 and press B. Page Up and Page Down show the directory, entries, groups and unmapped spans. Left/right change frames. The CLI shortcut above opens UT page 3. Expand region 02 in the offline atlas for the same evidence.
+
+Capacity equals H1 word count times 128 bytes. Legacy uses a 32-byte directory then 00, 08 5D, 02, 01. UT uses 24 bytes then 00, 08 5D, 01. Listed record lengths exclude directory and padding. Both L00 and U10 have complete broadcast areas. Across 28 regions the 16,512 bytes consist of 816 directory bytes, 13,530 bytes in 102 records and 2,166 zero bytes. There are 71,290 unmapped record bits. Offsets reset at each record, intervals are half open, LSB first. Mapped positions include flags, repeats and tentative slices. They do not quantify semantic understanding. See [H2 allocations](BYTE-LAYOUT.md) separately.
+
+- 00 covers satellite state, clock, layout selector, four optional entries and reference candidates.
+- 08 5D has length 8 or 16, one or two eight-byte entries and a final zero. Read the initial four bytes little-endian.
+- 02 has a four-byte field at offset 1. Compare it to the first 08 5D entry. Other contents remain unresolved.
+- 01 repeats the frame count and carries length, sequence, shared values, candidate fine fields and a newer trailing table.
+
+Legacy F runs from 4333 through 4350. The table of 02 length and difference by F mod 4 was checked retrospectively. Training on L00–03 gives 14/14 matches on L04–17 and 0/14 at each shifted phase. This did not choose boundaries. No independent Legacy capture validates it. UT lacks 02.
+
+For the first record J = ceil(K/8), with countdown K and three-bit group count J. Legacy F + K is 4380. Ordinary UT records have F + K divisible by 53. U02 has K = 53 and F mod 53 = 4. The event is unknown. The unit page uses K for a different shared value. In 01 the separately read counter at [19,33) matches 28/28. Legacy has a 16-byte header and seven-byte units, 107 in 44 groups. The first sequence overlaps the format flag. Subsequent indices cycle. Group by changes in the low seven bits then verify all 14. Four-bit candidates at relative bit 33 and 34 remain ambiguous. UT starts at bit 161 with 251 sixty-bit units in 85 groups. Each sequence starts at zero. The tail verifies seven low bits per group. Its high bit is unresolved.
+
+The window audit above examines 38 nominal UT windows at 480 MS/s, widening ±100 to ±400 samples using the nearest accepted CFO. Peak, neighbor projection and refitted peak did not recover any of the 28 rejected windows. Ten positive controls passed the first two and nine eligible controls passed the third. The truncated final window was excluded from refitting. Reusing own parameters checks replay consistency only. Rejections do not prove losses or exclude other waveforms or offsets.
+
+The archive command above compares counts, boundaries and groups from the listed StarlinkBeacon experiments on shared samples. Fixtures hold structure and digests only. Lean proves padding uniqueness and a 14-bit field bound. Rust tests corrupt directories, limits, nonzero tails, counts and group tables. Protocol semantics remain unproved.

@@ -4,14 +4,14 @@ pub type Ink = Color32;
 pub const fn rgb(n: u32) -> Ink {
     Ink::from_rgb((n >> 16) as u8, (n >> 8) as u8, n as u8)
 }
-pub const BG: Ink = rgb(0x10192b);
-pub const PANEL: Ink = rgb(0x23324b);
-pub const GRID: Ink = rgb(0x465d75);
-pub const PLOT: Ink = rgb(0x132338);
-pub const FG: Ink = rgb(0xf1f5f9);
-pub const DIM: Ink = rgb(0xb5c5da);
+pub const BG: Ink = rgb(0x0d211d);
+pub const PANEL: Ink = rgb(0x193b35);
+pub const GRID: Ink = rgb(0x41675f);
+pub const PLOT: Ink = rgb(0x102e29);
+pub const FG: Ink = rgb(0xf1f9f7);
+pub const DIM: Ink = rgb(0xc9d8d5);
 pub const MINT: Ink = rgb(0x89f5d9);
-pub const GOLD: Ink = rgb(0xffdc88);
+pub const GOLD: Ink = rgb(0xf7da64);
 pub const PRIMARY: Ink = rgb(0x12d6b0);
 pub const CH: [Ink; 8] = [
     rgb(0x93eeff),
@@ -52,12 +52,59 @@ pub fn fonts(ctx: &Context) -> bool {
                 "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc",
             ],
         ),
+        (
+            "ko",
+            vec![
+                "C:/Windows/Fonts/malgunbd.ttf",
+                "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+                "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+            ],
+        ),
+        (
+            "ja",
+            vec![
+                "C:/Windows/Fonts/YuGothB.ttc",
+                "/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc",
+            ],
+        ),
+        (
+            "hi",
+            vec![
+                "C:/Windows/Fonts/Nirmala.ttc",
+                "/System/Library/Fonts/Supplemental/Devanagari Sangam MN.ttc",
+                "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+            ],
+        ),
+        (
+            "th",
+            vec![
+                "C:/Windows/Fonts/LeelawUI.ttf",
+                "/System/Library/Fonts/Supplemental/Thonburi.ttc",
+                "/usr/share/fonts/truetype/noto/NotoSansThai-Regular.ttf",
+            ],
+        ),
+        (
+            "ar",
+            vec![
+                "C:/Windows/Fonts/tahoma.ttf",
+                "/System/Library/Fonts/GeezaPro.ttc",
+                "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
+            ],
+        ),
+        (
+            "he",
+            vec![
+                "C:/Windows/Fonts/arial.ttf",
+                "/System/Library/Fonts/Supplemental/Arial Hebrew.ttc",
+                "/usr/share/fonts/truetype/noto/NotoSansHebrew-Regular.ttf",
+            ],
+        ),
     ] {
         if let Some(bytes) = paths.iter().find_map(|path| std::fs::read(path).ok()) {
             f.font_data
                 .insert(key.into(), FontData::from_owned(bytes).into());
-            if key == "zh" {
-                cjk = true;
+            if !matches!(key, "ui" | "num") {
+                cjk |= key == "zh";
                 for names in f.families.values_mut() {
                     names.push(key.into())
                 }
@@ -107,8 +154,8 @@ impl Canvas {
             lang,
         }
     }
-    pub fn l<'a>(&self, z: &'a str, e: &'a str, s: &'a str) -> &'a str {
-        [z, e, s][self.lang]
+    pub fn tr(&self, key: &'static str) -> &'static str {
+        crate::i18n::text(self.lang, key)
     }
     pub fn pt(&self, x: f32, y: f32) -> Pos2 {
         self.rect.min + vec2(x * self.sx, y * self.sy)
@@ -125,32 +172,72 @@ impl Canvas {
             Stroke::new((w * self.scale).max(0.85), c),
         );
     }
+    // Shape RTL text separately from Latin units and numbers. egui otherwise
+    // applies the first script's direction to the entire glyph run (e.g. 256).
+    fn label(&self, at: Pos2, align: Align2, font: FontId, c: Ink, t: impl ToString) {
+        let text = t.to_string();
+        let rtl = |ch: char| matches!(ch, '\u{0590}'..='\u{08ff}' | '\u{200c}' | '\u{200d}');
+        if !text.chars().any(rtl) {
+            self.p.text(at, align, text, font, c);
+            return;
+        }
+        let mut parts = vec![];
+        let mut offset = 0;
+        let mut dir = false;
+        for (i, ch) in text.char_indices() {
+            if rtl(ch) != dir && !ch.is_whitespace() {
+                let mut end = i;
+                if dir {
+                    end = offset + text[offset..i].trim_end().len()
+                }
+                if end > offset {
+                    parts.push(&text[offset..end])
+                }
+                offset = end;
+                dir = !dir;
+            }
+        }
+        parts.push(&text[offset..]);
+        let runs = parts
+            .into_iter()
+            .map(|s| self.p.layout_no_wrap(s.to_owned(), font.clone(), c))
+            .collect::<Vec<_>>();
+        let mut x = at.x;
+        if align == Align2::CENTER_CENTER {
+            x -= runs.iter().map(|g| g.size().x).sum::<f32>() / 2.
+        }
+        for g in runs {
+            let p = pos2(x, at.y - g.size().y / 2.);
+            x += g.size().x;
+            self.p.galley(p, g, c)
+        }
+    }
     pub fn txt(&self, x: f32, y: f32, s: f32, c: Ink, t: impl ToString) {
-        self.p.text(
+        self.label(
             self.pt(x, y),
             Align2::LEFT_CENTER,
-            t,
             FontId::proportional(s * self.scale),
             c,
-        );
+            t,
+        )
     }
     pub fn num(&self, x: f32, y: f32, s: f32, c: Ink, t: impl ToString) {
-        self.p.text(
+        self.label(
             self.pt(x, y),
             Align2::LEFT_CENTER,
-            t,
             FontId::monospace(s * self.scale),
             c,
-        );
+            t,
+        )
     }
     pub fn mid(&self, x: f32, y: f32, s: f32, c: Ink, t: impl ToString) {
-        self.p.text(
+        self.label(
             self.pt(x, y),
             Align2::CENTER_CENTER,
-            t,
             FontId::proportional(s * self.scale),
             c,
-        );
+            t,
+        )
     }
     pub fn trace(&self, points: Vec<Pos2>, w: f32, c: Ink) {
         self.p.add(Shape::line(
@@ -183,7 +270,7 @@ impl Canvas {
             }
         }
         self.line(cx, y, cx, y + h, 1.4, GRID);
-        self.line(x, cy, x + w, cy, 1.4, rgb(0x86a5bc));
+        self.line(x, cy, x + w, cy, 1.4, rgb(0x82a99f));
         if let Some(f) = points {
             let p = self.p.with_clip_rect(self.area(x, y, w, h));
             for [a, b] in f {

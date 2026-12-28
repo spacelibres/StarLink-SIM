@@ -120,29 +120,13 @@ fn geometry(d: &Canvas, frames: &[&Frame], index: usize, rf: Option<f64>) {
     let x = 1356.;
     d.block(1336., 144., 568., 873., PANEL);
     d.block(x, 162., 7., 30., MINT);
-    d.txt(
-        x + 20.,
-        177.,
-        25.,
-        FG,
-        d.l(
-            "广播参考点与多普勒",
-            "Reference Doppler",
-            "Doppler de referencia",
-        ),
-    );
+    d.txt(x + 20., 177., 25., FG, d.tr("Reference Doppler"));
     let models = frames
         .iter()
         .map(|f| starlink_sim::doppler::predict(f, rf))
         .collect::<Vec<_>>();
     let Some(m) = &models[index] else {
-        d.txt(
-            x,
-            240.,
-            21.,
-            GOLD,
-            d.l("缺少地面参考点", "No reference", "Sin referencia"),
-        );
+        d.txt(x, 240., 21., GOLD, d.tr("No reference"));
         return;
     };
     d.num(
@@ -173,11 +157,7 @@ fn geometry(d: &Canvas, frames: &[&Frame], index: usize, rf: Option<f64>) {
         351.,
         18.,
         DIM,
-        d.l(
-            "显示最粗相容网格。M28 的服务小区未确认。",
-            "Coarsest match. M28 serving cell unknown.",
-            "Celda mayor compatible. Servicio M28 sin validar.",
-        ),
+        d.tr("Coarsest match. M28 serving cell unknown."),
     );
     d.line(x, 381., 1884., 381., 1., GRID);
     d.num(
@@ -192,17 +172,7 @@ fn geometry(d: &Canvas, frames: &[&Frame], index: usize, rf: Option<f64>) {
             m.range_rate_mps
         ),
     );
-    d.txt(
-        x,
-        469.,
-        20.,
-        DIM,
-        d.l(
-            "几何预测 · 静止参考点",
-            "Prediction · stationary reference",
-            "Predicción · referencia fija",
-        ),
-    );
+    d.txt(x, 469., 20., DIM, d.tr("Prediction · stationary reference"));
     d.num(x, 513., 30., MINT, format!("{:+.3} Hz/GHz", m.hz_per_ghz));
     if let (Some(r), Some(hz)) = (m.assumed_rf_hz, m.geometric_hz) {
         d.num(
@@ -218,11 +188,7 @@ fn geometry(d: &Canvas, frames: &[&Frame], index: usize, rf: Option<f64>) {
             556.,
             19.,
             GOLD,
-            d.l(
-                "未指定射频载频，按每 GHz 显示。",
-                "No RF supplied. Normalized per GHz.",
-                "Sin portadora. Valor por GHz.",
-            ),
+            d.tr("No RF supplied. Normalized per GHz."),
         );
     }
     d.block(x, 590., 528., 180., PLOT);
@@ -272,26 +238,12 @@ fn geometry(d: &Canvas, frames: &[&Frame], index: usize, rf: Option<f64>) {
         812.,
         19.,
         DIM,
-        d.l(
-            "接收机频偏 · 包含本振等误差",
-            "Receiver CFO · includes oscillator errors",
-            "CFO con errores de oscilador",
-        ),
+        d.tr("Receiver CFO · includes oscillator errors"),
     );
     if let Some(cfo) = m.receiver_cfo_hz {
         d.num(x, 852., 25., FG, format!("{cfo:+.3} Hz"))
     } else {
-        d.txt(
-            x,
-            852.,
-            19.,
-            GOLD,
-            d.l(
-                "沿用前帧，未独立测量",
-                "Inherited from prior frame",
-                "Heredado de la trama anterior",
-            ),
-        )
+        d.txt(x, 852., 19., GOLD, d.tr("Inherited from prior frame"))
     }
     d.line(x, 892., 1884., 892., 1., GRID);
     d.txt(
@@ -299,22 +251,14 @@ fn geometry(d: &Canvas, frames: &[&Frame], index: usize, rf: Option<f64>) {
         931.,
         20.,
         GOLD,
-        d.l(
-            "单星短弧，无法可靠定位接收机。",
-            "Short single-satellite arc. No reliable fix.",
-            "Arco corto de un satélite. Sin posición fiable.",
-        ),
+        d.tr("Short single-satellite arc. No reliable fix."),
     );
     d.txt(
         x,
         978.,
         18.,
         DIM,
-        d.l(
-            "左右切帧   ·   V 返回区域详情",
-            "Arrows change frame   ·   V returns to region",
-            "Flechas para cambiar   ·   V para volver",
-        ),
+        d.tr("Arrows change frame   ·   V returns to region"),
     );
 }
 fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
@@ -326,11 +270,11 @@ fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
     d.block(1336., 144., 568., 873., PANEL);
     d.block(x, 162., 7., 30., col);
     let title = match r.kind {
-        Kind::H1 => d.l("第一头部", "First header", "Primera cabecera"),
-        Kind::H2 => d.l("第二头部", "Second header", "Segunda cabecera"),
-        Kind::Control => d.l("广播控制", "Control", "Control"),
-        Kind::Allocation(_) => d.l("码字分配", "Block", "Bloque"),
-        Kind::Suffix => d.l("帧尾候选", "Candidate suffix", "Cola candidata"),
+        Kind::H1 => d.tr("First header"),
+        Kind::H2 => d.tr("Second header"),
+        Kind::Control => d.tr("Control"),
+        Kind::Allocation(_) => d.tr("Block"),
+        Kind::Suffix => d.tr("Candidate suffix"),
     };
     d.txt(
         x + 20.,
@@ -343,9 +287,9 @@ fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
     let (cx, cy, z) = (1620., 360., 87.);
     for i in [-1., 0., 1.] {
         let c = if i == 0. {
-            rgb(0x66819d)
+            rgb(0x71978c)
         } else {
-            rgb(0x2e4258)
+            rgb(0x274b42)
         };
         d.line(x, cy + z * i, x + 528., cy + z * i, 1., c);
         d.line(cx + z * i, 210., cx + z * i, 510., 1., c);
@@ -379,13 +323,7 @@ fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
         );
     }
     if r.observed == 0 {
-        d.mid(
-            cx,
-            cy,
-            23.,
-            GOLD,
-            d.l("录波未覆盖", "Outside recording", "Fuera de la captura"),
-        )
+        d.mid(cx, cy, 23., GOLD, d.tr("Outside recording"))
     }
     d.num(
         x,
@@ -409,15 +347,7 @@ fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
             let h1 = r.kind == Kind::H1;
             let words = if h1 { &p.h1 } else { &p.h2 };
             let entries = if h1 { 1 } else { p.allocations.len() };
-            line(
-                0,
-                MINT,
-                d.l(
-                    "实测   /   CRC8 通过",
-                    "Observed   /   CRC8 passed",
-                    "Medida   /   CRC8 válido",
-                ),
-            );
+            line(0, MINT, d.tr("Observed   /   CRC8 passed"));
             num(
                 1,
                 format!(
@@ -431,53 +361,25 @@ fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
             for (j, chunk) in words.chunks(3).enumerate() {
                 num(2 + j, chunk.join(" "))
             }
-            line(
-                4,
-                DIM,
-                d.l(
-                    "每块 32 位信息 + 6 位终止 → 114 个 BPSK",
-                    "32 bits + 6 tail bits → 114 BPSK per block",
-                    "32 bits + 6 de cola → 114 BPSK por bloque",
-                ),
-            );
+            line(4, DIM, d.tr("32 bits + 6 tail bits → 114 BPSK per block"));
             line(
                 5,
                 FG,
                 if h1 {
-                    d.l(
-                        "给出后续 MCS 5 数量，定位 H2。",
-                        "MCS 5 count locates the start of H2.",
-                        "La cantidad MCS 5 localiza H2.",
-                    )
+                    d.tr("MCS 5 count locates the start of H2.")
                 } else {
-                    d.l(
-                        "依次给出后续分配的 MCS 和码字数。",
-                        "Lists MCS and word count per allocation.",
-                        "Indica MCS y cantidad por asignación.",
-                    )
+                    d.tr("Lists MCS and word count per allocation.")
                 },
             );
             line(
                 6,
                 GOLD,
-                d.l(
-                    "8 + 12 位为条件布局，保留位含义待证。",
-                    "8 + 12 is conditional. Spare bits unresolved.",
-                    "Modelo 8 + 12. Bits restantes por confirmar.",
-                ),
+                d.tr("8 + 12 is conditional. Spare bits unresolved."),
             );
         }
         Kind::Control => {
             let t = &p.clock;
-            line(
-                0,
-                MINT,
-                d.l(
-                    "目录 CRC24 通过   /   MCS 5",
-                    "Directory CRC24 passed   /   MCS 5",
-                    "CRC24 de directorio válido   /   MCS 5",
-                ),
-            );
+            line(0, MINT, d.tr("Directory CRC24 passed   /   MCS 5"));
             num(1, format!("{} × 2048 RE     K/N  1024/2048", f.cw));
             num(2, format!("ID {}    GPS {}", f.id, f.gps));
             num(3, format!("F {}    T0 {} s", t.counter, t.anchor_gps_s));
@@ -485,21 +387,9 @@ fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
             line(
                 5,
                 FG,
-                d.l(
-                    "首记录可读出时间、位置、速度和编号。",
-                    "First record gives time, position, velocity, ID.",
-                    "Primer registro con hora, posición, velocidad e ID.",
-                ),
+                d.tr("First record gives time, position, velocity, ID."),
             );
-            line(
-                6,
-                GOLD,
-                d.l(
-                    "地面向量的业务用途仍待确认。",
-                    "Ground vector purpose is unconfirmed.",
-                    "Uso del vector terrestre sin confirmar.",
-                ),
-            );
+            line(6, GOLD, d.tr("Ground vector purpose is unconfirmed."));
         }
         Kind::Allocation(j) => {
             let a = &p.allocations[j];
@@ -532,145 +422,45 @@ fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
                         c.final_failed
                     ),
                 );
-                line(
-                    3,
-                    MINT,
-                    d.l(
-                        "本地校验图   /   校验方程不满足数",
-                        "Local graph   /   unsatisfied parity checks",
-                        "Grafo local   /   ecuaciones incumplidas",
-                    ),
-                );
+                line(3, MINT, d.tr("Local graph   /   unsatisfied parity checks"));
             } else {
-                line(
-                    2,
-                    GOLD,
-                    d.l(
-                        "该码字采样不全",
-                        "Incomplete codeword",
-                        "Palabra incompleta",
-                    ),
-                )
+                line(2, GOLD, d.tr("Incomplete codeword"))
             }
             line(
                 4,
                 FG,
                 match a.mcs {
-                    28 | 37 => d.l(
-                        "Liu 仅确认核心码，整块采用后续模型。",
-                        "Liu verifies the core only. Full graph is later.",
-                        "Liu valida el núcleo. Grafo completo posterior.",
-                    ),
-                    68 => d.l(
-                        "Liu 未确定此编码，使用后续模型。",
-                        "Unresolved by Liu. Later model used here.",
-                        "Sin resolver en Liu. Se usa otro modelo.",
-                    ),
-                    57.. => d.l(
-                        "此档来自扩展模型，超出论文样本。",
-                        "Extension beyond Liu’s format sample.",
-                        "Formato adicional a la muestra de Liu.",
-                    ),
-                    _ => d.l(
-                        "按 H2 指定的档位与数量顺序排布。",
-                        "Ordered by the MCS and count from H2.",
-                        "Orden según MCS y cantidad de H2.",
-                    ),
+                    28 | 37 => d.tr("Liu verifies the core only. Full graph is later."),
+                    68 => d.tr("Unresolved by Liu. Later model used here."),
+                    57.. => d.tr("Extension beyond Liu’s format sample."),
+                    _ => d.tr("Ordered by the MCS and count from H2."),
                 },
             );
-            line(
-                5,
-                DIM,
-                d.l(
-                    "FEC 为通过数 / 实检数，缺样不计。",
-                    "FEC counts passed / tested words.",
-                    "FEC cuenta válidas / verificadas.",
-                ),
-            );
-            line(
-                6,
-                GOLD,
-                d.l(
-                    "纠错通过不能确定业务类型或收件人。",
-                    "FEC cannot identify service or recipient.",
-                    "FEC no identifica el servicio ni el receptor.",
-                ),
-            );
+            line(5, DIM, d.tr("FEC counts passed / tested words."));
+            line(6, GOLD, d.tr("FEC cannot identify service or recipient."));
         }
         Kind::Suffix => {
             if let Some(t) = &g.periodic {
-                line(
-                    0,
-                    MINT,
-                    d.l(
-                        "周期 60 的符号模板   /   E067",
-                        "60-symbol periodic template   /   E067",
-                        "Plantilla de 60 símbolos   /   E067",
-                    ),
-                );
+                line(0, MINT, d.tr("60-symbol periodic template   /   E067"));
                 num(1, format!("phase {}    held {:.4}", t.phase, t.held_score));
                 num(2, format!("RE   {} → {}", t.coarse, t.refined));
-                line(
-                    3,
-                    DIM,
-                    d.l(
-                        "倒序粗定位后用周期相位细化。",
-                        "Reverse onset refined using template phase.",
-                        "Inicio refinado con la fase periódica.",
-                    ),
-                );
+                line(3, DIM, d.tr("Reverse onset refined using template phase."));
             } else if let Some(ends) = g.signal_ends {
-                line(
-                    0,
-                    MINT,
-                    d.l(
-                        "参考符号填充候选   /   Liu 式 16–17",
-                        "Reference candidate   /   Liu Eq. 16–17",
-                        "Referencia candidata   /   Liu ec. 16–17",
-                    ),
-                );
+                line(0, MINT, d.tr("Reference candidate   /   Liu Eq. 16–17"));
                 num(1, "ν       0.01       0.02       0.04".into());
                 num(
                     2,
                     format!("RE    {:6}     {:6}     {:6}", ends[0], ends[1], ends[2]),
                 );
-                line(
-                    3,
-                    DIM,
-                    d.l(
-                        "三个尺度独立估计尾段起点。",
-                        "Three distance scales estimate the onset.",
-                        "Tres escalas para estimar el inicio.",
-                    ),
-                );
+                line(3, DIM, d.tr("Three distance scales estimate the onset."));
             } else {
-                line(
-                    0,
-                    GOLD,
-                    d.l("无完整的帧尾观测", "No complete suffix", "Cola incompleta"),
-                )
+                line(0, GOLD, d.tr("No complete suffix"))
             }
             if let Some(v) = r.reference_rms {
                 num(4, format!("RMS {:.4}     H2 end {}", v, g.descriptor_end))
             }
-            line(
-                5,
-                FG,
-                d.l(
-                    "H2 的最后一段在此之前结束。",
-                    "The last H2 allocation ends before this.",
-                    "Aquí termina la última asignación de H2.",
-                ),
-            );
-            line(
-                6,
-                GOLD,
-                d.l(
-                    "尚不能确认用途或判定为空闲。",
-                    "Purpose and idle status remain unknown.",
-                    "Uso y estado de inactividad desconocidos.",
-                ),
-            );
+            line(5, FG, d.tr("The last H2 allocation ends before this."));
+            line(6, GOLD, d.tr("Purpose and idle status remain unknown."));
         }
     }
     d.line(x, 870., 1884., 870., 1., GRID);
@@ -679,11 +469,7 @@ fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
         902.,
         21.,
         DIM,
-        d.l(
-            "帧尾起点校验   /   头部预测与信号估计",
-            "Suffix onset   /   header vs. signal",
-            "Inicio de cola   /   cabecera y señal",
-        ),
+        d.tr("Suffix onset   /   header vs. signal"),
     );
     let measured = g
         .signal_ends
@@ -699,13 +485,7 @@ fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
             format!("{} − {} = {delta:+} RE", g.descriptor_end, t),
         );
     } else {
-        d.txt(
-            x,
-            942.,
-            21.,
-            GOLD,
-            d.l("末尾缺样，无法核验", "End not observed", "Fin no observado"),
-        )
+        d.txt(x, 942., 21., GOLD, d.tr("End not observed"))
     }
     d.txt(
         x,
@@ -713,19 +493,11 @@ fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
         19.,
         DIM,
         if g.observed < grid::SIZE {
-            d.l("未进行尾段估计", "No tail estimate", "Sin estimación final")
+            d.tr("No tail estimate")
         } else if g.periodic.is_some() {
-            d.l(
-                "60 资源相位细化   /   独立于分配终点",
-                "P60 phase refinement   /   independent of H2 end",
-                "Refinado P60 independiente del fin de H2",
-            )
+            d.tr("P60 phase refinement   /   independent of H2 end")
         } else {
-            d.l(
-                "固定参考假设   /   距离尺度 0.02",
-                "Fixed reference hypothesis   /   scale 0.02",
-                "Referencia fija   /   escala 0.02",
-            )
+            d.tr("Fixed reference hypothesis   /   scale 0.02")
         },
     );
 }
@@ -741,17 +513,7 @@ fn show_broadcast(
     let x = 1356.;
     d.block(1336., 144., 568., 873., PANEL);
     d.block(x, 162., 7., 30., MINT);
-    d.txt(
-        x + 20.,
-        177.,
-        25.,
-        FG,
-        d.l(
-            "02   M5   /   广播记录",
-            "02   M5   /   Broadcast",
-            "02   M5   /   Difusión",
-        ),
-    );
+    d.txt(x + 20., 177., 25., FG, d.tr("02   M5   /   Broadcast"));
     let mut values = vec![];
     let mut gaps = vec![];
     let mut info = vec![];
@@ -800,14 +562,7 @@ fn show_broadcast(
                 if let Some(count) = r.distinct_sid_candidates {
                     info.push((
                         GOLD,
-                        format!(
-                            "SID × {count}   /   {}",
-                            d.l(
-                                "候选标签，终端未确认",
-                                "Candidate labels only",
-                                "Etiquetas sin atribución"
-                            )
-                        ),
+                        format!("SID × {count}   /   {}", d.tr("Candidate labels only")),
                     ))
                 }
                 unit_caption = format!(
@@ -815,7 +570,7 @@ fn show_broadcast(
                     units.len(),
                     width,
                     groups,
-                    d.l("组", "groups", "grupos")
+                    d.tr("groups")
                 );
                 for u in units {
                     let tail = footer
@@ -869,7 +624,7 @@ fn show_broadcast(
     }
     table.push((
         DIM,
-        d.l("零填充", "Zeros", "Ceros").into(),
+        d.tr("Zeros").into(),
         b.padding_start,
         f.control.expected,
     ));
@@ -879,55 +634,27 @@ fn show_broadcast(
     let p = *page;
     let (title, heading, hint) = if p == 0 {
         (
-            d.l(
-                "目录与记录边界",
-                "Directory and records",
-                "Directorio y registros",
-            ),
+            d.tr("Directory and records"),
             "Tag / field      [start, stop)    B",
-            d.l(
-                "目录 CRC24、总长度和零填充通过。",
-                "CRC24, capacity and zero fill verified.",
-                "CRC24, capacidad y relleno válidos.",
-            ),
+            d.tr("CRC24, capacity and zero fill verified."),
         )
     } else if p == 1 {
         (
-            d.l(
-                "内长与可选条目",
-                "Entries and lengths",
-                "Entradas y longitudes",
-            ),
+            d.tr("Entries and lengths"),
             "F / K / J     ·     Tag / value",
-            d.l(
-                "K 倒计数，J 分组数。00 条目显示标签和编号。",
-                "K countdown, J groups. 00 gives tag and ID.",
-                "K cuenta, J grupos. 00 indica etiqueta e ID.",
-            ),
+            d.tr("K countdown, J groups. 00 gives tag and ID."),
         )
     } else if p < split {
         (
-            d.l("单元与分组", "Units and groups", "Unidades y grupos"),
+            d.tr("Units and groups"),
             "  bit     G    S      K    f    T",
-            d.l(
-                "G 组，S 序号，K 共享值，f 候选，T 尾表。",
-                "G group, S index, K shared, f candidate, T tail.",
-                "G grupo, S orden, K común, f posible, T cola.",
-            ),
+            d.tr("G group, S index, K shared, f candidate, T tail."),
         )
     } else {
         (
-            d.l(
-                "尚未归类的位段",
-                "Unmapped bit ranges",
-                "Bits sin clasificar",
-            ),
+            d.tr("Unmapped bit ranges"),
             " Tag    [start, stop)      bits",
-            d.l(
-                "位偏移从每条记录起点算，每字节低位优先。",
-                "Bit offset from each record, LSB first.",
-                "Desde cada registro, bit bajo primero.",
-            ),
+            d.tr("Bit offset from each record, LSB first."),
         )
     };
     d.num(x, 229., 20., DIM, format!("ID {}    GPS {}", f.id, f.gps));
@@ -954,8 +681,8 @@ fn show_broadcast(
             format!(
                 "{} {}      {} {} bit",
                 b.records.len(),
-                d.l("条记录", "records", "registros"),
-                d.l("待归类", "Unmapped", "Pendientes"),
+                d.tr("records"),
+                d.tr("Unmapped"),
                 b.unmapped_bits
             ),
         );
@@ -993,11 +720,7 @@ fn show_broadcast(
         930.,
         18.,
         GOLD,
-        d.l(
-            "翻页查看条目、单元和未归类位段。",
-            "Page through entries, units and unknown bits.",
-            "Ver entradas, unidades y bits pendientes.",
-        ),
+        d.tr("Page through entries, units and unknown bits."),
     );
     pager(d, p, pages)
 }
@@ -1012,34 +735,14 @@ fn segment_columns(d: &Canvas, f: &Frame, m: &starlink_sim::m28::Evidence, pages
     let x = 1356.;
     d.block(1336., 144., 568., 873., PANEL);
     d.block(x, 162., 7., 30., MINT);
-    d.txt(
-        x + 20.,
-        177.,
-        25.,
-        FG,
-        d.l(
-            "M28   /   同位置字节对照",
-            "M28   /   Byte positions",
-            "M28   /   Posiciones de bytes",
-        ),
-    );
+    d.txt(x + 20., 177., 25., FG, d.tr("M28   /   Byte positions"));
     let Some((b, a)) = m
         .blocks
         .iter()
         .filter_map(|b| b.aligned.as_ref().map(|a| (b, a)))
         .max_by_key(|(_, a)| a.whole)
     else {
-        d.txt(
-            x,
-            243.,
-            20.,
-            DIM,
-            d.l(
-                "缺少可比较的等长子段",
-                "No comparable segments",
-                "Sin segmentos comparables",
-            ),
-        );
+        d.txt(x, 243., 20., DIM, d.tr("No comparable segments"));
         return pager(d, 4, pages);
     };
     let group = b.local_class.map_or("—".into(), |i| format!("C{i}"));
@@ -1055,11 +758,7 @@ fn segment_columns(d: &Canvas, f: &Frame, m: &starlink_sim::m28::Evidence, pages
         275.,
         18.,
         DIM,
-        d.l(
-            "同一记录内的等长完整子段，偏移从 0 起。",
-            "Equal spans in one record. Offsets from 0.",
-            "Longitud común en un registro. Desde 0.",
-        ),
+        d.tr("Equal spans in one record. Offsets from 0."),
     );
     d.num(
         x,
@@ -1089,58 +788,30 @@ fn segment_columns(d: &Canvas, f: &Frame, m: &starlink_sim::m28::Evidence, pages
             d.block(px, py + 21., 47., 3., PRIMARY);
         }
     }
-    for (i, (color, label)) in [
-        (GOLD, d.l("变化位置", "Varies", "Varía")),
-        (
-            MINT,
-            d.l("下划线为序号", "Underline = counter", "Línea = contador"),
-        ),
-    ]
-    .into_iter()
-    .enumerate()
+    for (i, (color, label)) in [(GOLD, d.tr("Varies")), (MINT, d.tr("Underline = counter"))]
+        .into_iter()
+        .enumerate()
     {
         d.txt(x + 174. * i as f32, 501., 18., color, label);
     }
     d.line(x, 536., 1884., 536., 1., GRID);
-    d.txt(
-        x,
-        571.,
-        21.,
-        FG,
-        d.l(
-            "边界与头后区域",
-            "Boundary and remaining span",
-            "Límite y bytes restantes",
-        ),
-    );
+    d.txt(x, 571., 21., FG, d.tr("Boundary and remaining span"));
     for (i, (label, value)) in [
         (
-            d.l(
-                "忽略序号后首个变化偏移",
-                "First change outside counter",
-                "Primer cambio sin contador",
-            ),
+            d.tr("First change outside counter"),
             a.first_change_excluding_counter
                 .map_or("—".into(), |n| n.to_string()),
         ),
         (
-            d.l(
-                "头后固定位置 / 总字节",
-                "Fixed positions / bytes",
-                "Posiciones fijas / bytes",
-            ),
+            d.tr("Fixed positions / bytes"),
             format!("{} / {}", a.constant_after_header, a.width - 20),
         ),
         (
-            d.l("共同零尾", "Common zero suffix", "Ceros finales comunes"),
+            d.tr("Common zero suffix"),
             format!("{} B", a.common_zero_suffix),
         ),
         (
-            d.l(
-                "188 B 同步检查命中段数",
-                "188 B sync matches",
-                "Coincidencias a 188 B",
-            ),
+            d.tr("188 B sync matches"),
             format!("{} / {}", a.transport_sync_runs, a.whole),
         ),
     ]
@@ -1157,22 +828,14 @@ fn segment_columns(d: &Canvas, f: &Frame, m: &starlink_sim::m28::Evidence, pages
         861.,
         18.,
         DIM,
-        d.l(
-            "仅统计各位置是否变化，不显示正文。",
-            "Only positional changes are shown.",
-            "Solo se indica si cada posición cambia.",
-        ),
+        d.tr("Only positional changes are shown."),
     );
     d.txt(
         x,
         908.,
         18.,
         GOLD,
-        d.l(
-            "这些变化不足以确定封装或业务类型。",
-            "The format and service remain unknown.",
-            "Se desconoce el formato y el servicio.",
-        ),
+        d.tr("The format and service remain unknown."),
     );
     pager(d, 4, pages)
 }
@@ -1185,24 +848,10 @@ fn fragment_lengths(d: &Canvas, f: &Frame, m: &starlink_sim::m28::Evidence, page
         177.,
         25.,
         FG,
-        d.l(
-            "M28   /   分片与完整子段",
-            "M28   /   Fragments and segments",
-            "M28   /   Fragmentos y segmentos",
-        ),
+        d.tr("M28   /   Fragments and segments"),
     );
     let Some(b) = m.blocks.iter().find(|b| b.partial_start && b.partial_end) else {
-        d.txt(
-            x,
-            242.,
-            20.,
-            DIM,
-            d.l(
-                "未见双端分片记录",
-                "No record with both fragments",
-                "Sin registro con ambos fragmentos",
-            ),
-        );
+        d.txt(x, 242., 20., DIM, d.tr("No record with both fragments"));
         return pager(d, 0, pages);
     };
     let label = b.local_class.map_or("—".into(), |c| format!("C{c}"));
@@ -1227,24 +876,14 @@ fn fragment_lengths(d: &Canvas, f: &Frame, m: &starlink_sim::m28::Evidence, page
     };
     let scale = first.max(hi).max(last).max(1);
     for (i, (name, bytes, value, color)) in [
+        (d.tr("Leading fragment"), first, format!("{first} B"), GOLD),
         (
-            d.l("首片", "Leading fragment", "Fragmento inicial"),
-            first,
-            format!("{first} B"),
-            GOLD,
-        ),
-        (
-            d.l("完整子段", "Whole segments", "Segmentos completos"),
+            d.tr("Whole segments"),
             hi,
             format!("{width} B  × {n}"),
             MINT,
         ),
-        (
-            d.l("尾片", "Trailing fragment", "Fragmento final"),
-            last,
-            format!("{last} B"),
-            GOLD,
-        ),
+        (d.tr("Trailing fragment"), last, format!("{last} B"), GOLD),
     ]
     .into_iter()
     .enumerate()
@@ -1260,49 +899,20 @@ fn fragment_lengths(d: &Canvas, f: &Frame, m: &starlink_sim::m28::Evidence, page
         502.,
         18.,
         DIM,
-        d.l(
-            "按单段长度绘制。完整子段包含 20 B 头。",
-            "Per segment, including the 20 B header if whole.",
-            "Por segmento. Los completos incluyen 20 B.",
-        ),
+        d.tr("Per segment, including the 20 B header if whole."),
     );
     d.line(x, 535., 1884., 535., 1., GRID);
-    d.txt(
-        x,
-        574.,
-        21.,
-        MINT,
-        d.l(
-            "长度复核   /   逐字节扫描",
-            "Length audit   /   Byte scan",
-            "Verificación por barrido de bytes",
-        ),
-    );
+    d.txt(x, 574., 21., MINT, d.tr("Length audit   /   Byte scan"));
     for (i, (name, num)) in [
         (
-            d.l(
-                "逐位复读描述符",
-                "Bitwise descriptors",
-                "Descriptores bit a bit",
-            ),
+            d.tr("Bitwise descriptors"),
             format!("{} / {}", b.verified_descriptors(), b.segments),
         ),
         (
-            d.l(
-                "头间距与完整长度一致",
-                "Matching gaps / whole",
-                "Coinciden / completos",
-            ),
+            d.tr("Matching gaps / whole"),
             format!("{} / {n}", b.exact_gaps()),
         ),
-        (
-            d.l(
-                "错移 ±1、±2 B 命中",
-                "Hits at ±1, ±2 bytes",
-                "Aciertos a ±1, ±2 bytes",
-            ),
-            b.shifted_hits.to_string(),
-        ),
+        (d.tr("Hits at ±1, ±2 bytes"), b.shifted_hits.to_string()),
     ]
     .into_iter()
     .enumerate()
@@ -1328,11 +938,7 @@ fn fragment_lengths(d: &Canvas, f: &Frame, m: &starlink_sim::m28::Evidence, page
         834.,
         19.,
         DIM,
-        d.l(
-            "不按长度筛选的入向接续",
-            "Incoming matches without a size filter",
-            "Enlaces entrantes sin filtrar el tamaño",
-        ),
+        d.tr("Incoming matches without a size filter"),
     );
     let mut matched = m
         .split_trials
@@ -1352,39 +958,15 @@ fn fragment_lengths(d: &Canvas, f: &Frame, m: &starlink_sim::m28::Evidence, page
                 t.tail + t.head
             ),
         ),
-        (None, _) => d.txt(
-            x,
-            881.,
-            20.,
-            GOLD,
-            d.l(
-                "首片缺少已核实的前序尾片",
-                "No verified preceding fragment",
-                "Sin fragmento previo verificado",
-            ),
-        ),
-        _ => d.txt(
-            x,
-            881.,
-            20.,
-            GOLD,
-            d.l(
-                "有多个候选，无法唯一判定",
-                "Multiple candidates",
-                "Varios candidatos",
-            ),
-        ),
+        (None, _) => d.txt(x, 881., 20., GOLD, d.tr("No verified preceding fragment")),
+        _ => d.txt(x, 881., 20., GOLD, d.tr("Multiple candidates")),
     }
     d.txt(
         x,
         925.,
         17.,
         DIM,
-        d.l(
-            "C 编号来自完整头。分片按所在记录单列。",
-            "C groups whole headers. Fragments shown separately.",
-            "C agrupa cabeceras. Fragmentos por separado.",
-        ),
+        d.tr("C groups whole headers. Fragments shown separately."),
     );
     pager(d, 0, pages)
 }
@@ -1400,17 +982,9 @@ fn m28_analysis(
     d.block(1336., 144., 568., 873., PANEL);
     d.block(x, 162., 7., 30., MINT);
     let title = if page == 1 {
-        d.l(
-            "M28   /   区域字节分布",
-            "M28   /   Allocation bytes",
-            "M28   /   Distribución de bytes",
-        )
+        d.tr("M28   /   Allocation bytes")
     } else {
-        d.l(
-            "M28   /   历史实验对照",
-            "M28   /   Archive comparison",
-            "M28   /   Archivo comparativo",
-        )
+        d.tr("M28   /   Archive comparison")
     };
     d.txt(x + 20., 177., 25., FG, title);
     if page == 1 {
@@ -1424,36 +998,12 @@ fn m28_analysis(
             format!("F {}     {sum} / {} B", f.ofdm.clock.counter, l.expected),
         );
         let bins = [
+            (d.tr("B8 headers"), b.record_headers, CH[1]),
+            (d.tr("Whole segment headers"), b.whole_headers, CH[0]),
+            (d.tr("After whole headers"), b.whole_remainder, MINT),
+            (d.tr("Edge fragments"), b.fragments, GOLD),
             (
-                d.l("B8 记录头", "B8 headers", "Cabeceras B8"),
-                b.record_headers,
-                CH[1],
-            ),
-            (
-                d.l("完整子段头", "Whole segment headers", "Cabeceras completas"),
-                b.whole_headers,
-                CH[0],
-            ),
-            (
-                d.l(
-                    "完整子段头后字节",
-                    "After whole headers",
-                    "Tras las cabeceras",
-                ),
-                b.whole_remainder,
-                MINT,
-            ),
-            (
-                d.l("首尾分片", "Edge fragments", "Fragmentos"),
-                b.fragments,
-                GOLD,
-            ),
-            (
-                d.l(
-                    "目录、填充、未分类",
-                    "Directory, padding, other",
-                    "Directorio, relleno y otros",
-                ),
+                d.tr("Directory, padding, other"),
                 b.directory + b.padding + b.unclassified,
                 DIM,
             ),
@@ -1482,21 +1032,12 @@ fn m28_analysis(
             569.,
             20.,
             MINT,
-            d.l(
-                "完整子段   /   五字节键 C 与双字节标签 T",
-                "Whole segments   /   5 B key C, 2 B tag T",
-                "Segmentos   /   Clave C (5 B), etiqueta T (2 B)",
-            ),
+            d.tr("Whole segments   /   5 B key C, 2 B tag T"),
         );
         d.block(x, 599., 528., 39., PLOT);
-        for (i, name) in [
-            d.l("记录偏移", "Offset", "Inicio"),
-            "C / T",
-            d.l("数量", "Count", "Total"),
-            d.l("长度 B", "Bytes", "Bytes"),
-        ]
-        .into_iter()
-        .enumerate()
+        for (i, name) in [d.tr("Offset"), "C / T", d.tr("Count"), d.tr("Bytes")]
+            .into_iter()
+            .enumerate()
         {
             d.txt(x + [9., 138., 270., 370.][i], 618., 18., DIM, name)
         }
@@ -1554,39 +1095,21 @@ fn m28_analysis(
             881.,
             18.,
             GOLD,
-            d.l(
-                "C、T 分开编号，无法据此确定设备数量。",
-                "C and T do not establish a device count.",
-                "C y T no determinan cuántos equipos hay.",
-            ),
+            d.tr("C and T do not establish a device count."),
         );
         d.txt(
             x,
             922.,
             18.,
             DIM,
-            d.l(
-                "翻页查看接续、历史样本和逐段范围。",
-                "Next pages show links, archive and byte spans.",
-                "Avance para ver enlaces, archivo y rangos.",
-            ),
+            d.tr("Next pages show links, archive and byte spans."),
         );
     } else {
         let h = starlink_sim::m28::history();
         let q = &h.qin;
         let a = &h.legacy;
         d.num(x, 234., 22., MINT, "480 MS/s    ·    E408 / E414 / E431");
-        d.txt(
-            x,
-            282.,
-            19.,
-            DIM,
-            d.l(
-                "完整子段按 C、T 和字节长度归组",
-                "Groups by C, T and byte length",
-                "Grupos por C, T y longitud en bytes",
-            ),
-        );
+        d.txt(x, 282., 19., DIM, d.tr("Groups by C, T and byte length"));
         for (i, [c, t, n, k]) in a.histogram.iter().enumerate() {
             let y = 326. + 34. * i as f32;
             if i % 2 == 0 {
@@ -1605,37 +1128,21 @@ fn m28_analysis(
             591.,
             18.,
             GOLD,
-            d.l(
-                "三次分片接续时，广播共享值都发生了变化。",
-                "Broadcast value changed at all three joins.",
-                "El valor cambió en las tres uniones.",
-            ),
+            d.tr("Broadcast value changed at all three joins."),
         );
         d.line(x, 624., 1884., 624., 1., GRID);
         d.num(x, 667., 22., MINT, "Qin    ·    E350");
         for (i, (k, v)) in [
             (
-                d.l(
-                    "分配数 / 码字数",
-                    "Allocations / words",
-                    "Asignaciones / bloques",
-                ),
+                d.tr("Allocations / words"),
                 format!("{} / {}", q.rows.len(), q.words()),
             ),
             (
-                d.l(
-                    "头部起点 / 序号步进",
-                    "Headers / steps",
-                    "Cabeceras / pasos",
-                ),
+                d.tr("Headers / steps"),
                 format!("{} / {}", q.headers, q.steps),
             ),
             (
-                d.l(
-                    "相隔四帧 / 全部接续",
-                    "4-frame / all joins",
-                    "A 4 tramas / uniones",
-                ),
+                d.tr("4-frame / all joins"),
                 format!("{} / {}", q.lag4(), q.links.len()),
             ),
         ]
@@ -1651,11 +1158,7 @@ fn m28_analysis(
             883.,
             18.,
             DIM,
-            d.l(
-                "Qin 为历史系统字节复核，未计入回放帧。",
-                "Qin is an archive, excluded from replay.",
-                "Qin es un archivo aparte de la reproducción.",
-            ),
+            d.tr("Qin is an archive, excluded from replay."),
         );
         let widths = q
             .gap_histogram
@@ -1671,17 +1174,7 @@ fn m28_page(d: &Canvas, f: &Frame, ev: &starlink_sim::m28::Evidence, pages: usiz
     let x = 1356.;
     d.block(1336., 144., 568., 873., PANEL);
     d.block(x, 162., 7., 30., MINT);
-    d.txt(
-        x + 20.,
-        177.,
-        25.,
-        FG,
-        d.l(
-            "M28   /   终端归属核查",
-            "M28   /   Terminal evidence",
-            "M28   /   Evidencia de terminal",
-        ),
-    );
+    d.txt(x + 20., 177., 25., FG, d.tr("M28   /   Terminal evidence"));
     d.num(
         x,
         229.,
@@ -1689,49 +1182,20 @@ fn m28_page(d: &Canvas, f: &Frame, ev: &starlink_sim::m28::Evidence, pages: usiz
         DIM,
         format!("F {}     GPS {}", f.ofdm.clock.counter, f.gps),
     );
-    d.txt(
-        x,
-        282.,
-        25.,
-        GOLD,
-        d.l(
-            "终端编号和数量均未知",
-            "Terminal ID and count unknown",
-            "ID y número de terminales sin verificar",
-        ),
-    );
+    d.txt(x, 282., 25., GOLD, d.tr("Terminal ID and count unknown"));
     d.txt(
         x,
         328.,
         19.,
         DIM,
-        d.l(
-            "C 编号仅表示本文件中相同的子段头字段。",
-            "C groups equal header fields in this file.",
-            "C agrupa campos iguales en esta captura.",
-        ),
+        d.tr("C groups equal header fields in this file."),
     );
     d.line(x, 360., 1884., 360., 1., GRID);
-    d.txt(
-        x,
-        395.,
-        21.,
-        MINT,
-        d.l(
-            "B8 记录与完整子段",
-            "B8 records and whole segments",
-            "Registros B8 y segmentos completos",
-        ),
-    );
+    d.txt(x, 395., 21., MINT, d.tr("B8 records and whole segments"));
     d.block(x, 427., 528., 42., PLOT);
-    for (i, h) in [
-        d.l("偏移 B", "Byte", "Byte"),
-        d.l("类别", "Class", "Clase"),
-        d.l("头匹配", "Headers", "Cabeceras"),
-        d.l("序号 +1", "Steps", "Pasos"),
-    ]
-    .iter()
-    .enumerate()
+    for (i, h) in [d.tr("Byte"), d.tr("Class"), d.tr("Headers"), d.tr("Steps")]
+        .iter()
+        .enumerate()
     {
         d.txt(x + 10. + i as f32 * 131., 448., 18., DIM, h)
     }
@@ -1754,25 +1218,9 @@ fn m28_page(d: &Canvas, f: &Frame, ev: &starlink_sim::m28::Evidence, pages: usiz
         }
     }
     d.line(x, 635., 1884., 635., 1., GRID);
-    d.txt(
-        x,
-        673.,
-        21.,
-        MINT,
-        d.l(
-            "跨帧接续   /   来自前 4 帧",
-            "Links from four frames earlier",
-            "Enlaces desde cuatro tramas atrás",
-        ),
-    );
+    d.txt(x, 673., 21., MINT, d.tr("Links from four frames earlier"));
     if ev.links.is_empty() {
-        d.txt(
-            x,
-            726.,
-            20.,
-            DIM,
-            d.l("未确认接续", "No verified link", "Sin enlace verificado"),
-        )
+        d.txt(x, 726., 20., DIM, d.tr("No verified link"))
     }
     for (i, l) in ev.links.iter().enumerate() {
         let why = if let Some([a, b]) = l.split_lengths {
@@ -1786,8 +1234,7 @@ fn m28_page(d: &Canvas, f: &Frame, ev: &starlink_sim::m28::Evidence, pages: usiz
                 }
             )
         } else {
-            d.l("完整子段", "Whole segments", "Segmentos enteros")
-                .into()
+            d.tr("Whole segments").into()
         };
         d.num(
             x,
@@ -1806,22 +1253,14 @@ fn m28_page(d: &Canvas, f: &Frame, ev: &starlink_sim::m28::Evidence, pages: usiz
         859.,
         19.,
         DIM,
-        d.l(
-            "2/2 表示左右两侧均预测命中 20 字节头。",
-            "2/2 means both sides predict the 20 B header.",
-            "2/2 indica acierto desde ambos lados (20 B).",
-        ),
+        d.tr("2/2 means both sides predict the 20 B header."),
     );
     d.txt(
         x,
         908.,
         19.,
         GOLD,
-        d.l(
-            "字段重复或序号连续不能确定用户身份。",
-            "Sequence continuity cannot identify a user.",
-            "Una secuencia no identifica al usuario.",
-        ),
+        d.tr("Sequence continuity cannot identify a user."),
     );
     pager(d, 2, pages);
 }
@@ -1850,7 +1289,7 @@ fn show_records(
             "{:02}   {}   /   {}",
             id + 1,
             r.label(&f.ofdm),
-            d.l("字节结构", "Byte layout", "Estructura")
+            d.tr("Byte layout")
         ),
     );
     d.txt(
@@ -1858,11 +1297,7 @@ fn show_records(
         232.,
         19.,
         DIM,
-        d.l(
-            "连续通过校验的系统字节 / 预计容量",
-            "Verified prefix / capacity in bytes",
-            "Prefijo verificado / capacidad en bytes",
-        ),
+        d.tr("Verified prefix / capacity in bytes"),
     );
     d.num(
         x,
@@ -1943,17 +1378,13 @@ fn show_records(
     d.num(x, 320., 20., MINT, format!("CRC24  {dir}"));
     let tail = l.zero_tail.map_or("—".into(), |v| v.to_string());
     let status = if l.verified_prefix < l.expected {
-        d.l(
-            "采样或校验不完整",
-            "Incomplete observation",
-            "Observación incompleta",
-        )
+        d.tr("Incomplete observation")
     } else if control {
-        d.l("广播控制", "Broadcast control", "Control de difusión")
+        d.tr("Broadcast control")
     } else if l.zero_tail.is_some() {
-        d.l("记录边界闭合", "Boundaries verified", "Límites verificados")
+        d.tr("Boundaries verified")
     } else {
-        d.l("未确认完整边界", "Open boundaries", "Límites sin confirmar")
+        d.tr("Open boundaries")
     };
     d.txt(
         x,
@@ -1975,22 +1406,14 @@ fn show_records(
             format!(
                 "{}  {} {tail} B",
                 if l.complemented { "INV" } else { "STD" },
-                d.l("零尾", "zeros", "ceros")
+                d.tr("zeros")
             ),
         );
     }
     let label = if !l.prefix_candidates.is_empty() {
-        d.l(
-            "候选记录 / 子段",
-            "Candidates / children",
-            "Candidatos / partes",
-        )
+        d.tr("Candidates / children")
     } else {
-        d.l(
-            "外层记录 / 子段",
-            "Records / children",
-            "Registros / partes",
-        )
+        d.tr("Records / children")
     };
     if !control {
         d.txt(
@@ -2007,7 +1430,7 @@ fn show_records(
         d.num(x, 410., 20., FG, format!("ID {}   GPS {}", f.id, f.gps))
     }
     d.block(x, 446., 528., 42., PLOT);
-    d.txt(x + 10., 467., 19., DIM, d.l("层级", "Level", "Nivel"));
+    d.txt(x + 10., 467., 19., DIM, d.tr("Level"));
     d.num(x + 176., 467., 19., DIM, "[start, stop)");
     d.num(x + 448., 467., 19., DIM, "bytes");
     let intro = 5 * usize::from(l.m28.is_some());
@@ -2034,17 +1457,7 @@ fn show_records(
         d.num(x + 434., y, 20., *c, format!("{:6}", b - a));
     }
     if rows.is_empty() {
-        d.mid(
-            1620.,
-            655.,
-            21.,
-            DIM,
-            d.l(
-                "无已验证的记录",
-                "No verified records",
-                "Sin registros verificados",
-            ),
-        )
+        d.mid(1620., 655., 21., DIM, d.tr("No verified records"))
     }
     d.line(x, 862., 1884., 862., 1., GRID);
     d.txt(
@@ -2053,23 +1466,11 @@ fn show_records(
         18.,
         DIM,
         if l.m28.is_some() {
-            d.l(
-                "子段 + 序号加一　< 首片　> 尾片　! 不连续",
-                "+ step   < first   > last   ! discontinuity",
-                "+ paso   < inicio   > fin   ! discontinuidad",
-            )
+            d.tr("+ step   < first   > last   ! discontinuity")
         } else if control {
-            d.l(
-                "可选条目显示标签和编号。",
-                "Optional rows show tag and ID.",
-                "Filas opcionales con etiqueta e ID.",
-            )
+            d.tr("Optional rows show tag and ID.")
         } else {
-            d.l(
-                "偏移从 0 开始，+ 为头长，# 为子段。",
-                "Zero-based offsets. + header bytes, # child.",
-                "Desde cero. + cabecera en bytes, # parte.",
-            )
+            d.tr("Zero-based offsets. + header bytes, # child.")
         },
     );
     d.txt(
@@ -2077,11 +1478,7 @@ fn show_records(
         930.,
         18.,
         GOLD,
-        d.l(
-            "边界不能确定业务含义。",
-            "Service semantics remain unknown.",
-            "Servicio sin identificar.",
-        ),
+        d.tr("Service semantics remain unknown."),
     );
     pager(d, *page, pages)
 }
@@ -2106,21 +1503,9 @@ impl App {
             Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
             Ink::WHITE,
         );
-        d.txt(
-            86.,
-            34.,
-            30.,
-            FG,
-            d.l("OFDM 帧格", "Frame grid", "Mapa OFDM"),
-        );
+        d.txt(86., 34., 30., FG, d.tr("Frame grid"));
         d.block(345., 11., 188., 47., PANEL);
-        d.mid(
-            439.,
-            35.,
-            21.,
-            MINT,
-            d.l("监测台  [G]", "Monitor  [G]", "Monitor  [G]"),
-        );
+        d.mid(439., 35., 21., MINT, d.tr("Monitor  [G]"));
         if button("back", 345., 11., 188., 47.) {
             state.open = false;
             state.running = false;
@@ -2132,10 +1517,8 @@ impl App {
             state.focus = None;
         }
         if key(Key::L) || button("lang", 1610., 10., 104., 49.) {
-            self.lang = (self.lang + 1) % 3;
-            if self.lang == 0 && !self.cjk {
-                self.lang = 1;
-            }
+            self.lang = crate::i18n::next(self.lang, self.cjk);
+            ui.ctx().request_repaint();
         }
         let c = &self.captures[state.source];
         let frames = c.atlas().collect::<Vec<_>>();
@@ -2152,17 +1535,17 @@ impl App {
             state.running = !state.running;
             state.last = Instant::now()
         }
-        d.mid(1662., 35., 22., DIM, ["中文", "EN", "ES"][self.lang]);
-        d.block(1728., 10., 176., 49., rgb(0x16504c));
+        d.mid(1662., 35., 22., DIM, crate::i18n::LANGS[self.lang].short);
+        d.block(1728., 10., 176., 49., rgb(0x165044));
         d.mid(
             1816.,
             35.,
             21.,
             MINT,
             if state.running {
-                d.l("暂停", "Pause", "Pausa")
+                d.tr("Pause")
             } else {
-                d.l("逐帧播放", "Play frames", "Reproducir")
+                d.tr("Play frames")
             },
         );
         if state.running {
@@ -2236,15 +1619,9 @@ impl App {
             11.,
             156.,
             47.,
-            if state.doppler { rgb(0x16504c) } else { PANEL },
+            if state.doppler { rgb(0x165044) } else { PANEL },
         );
-        d.mid(
-            1524.,
-            35.,
-            20.,
-            MINT,
-            d.l("多普勒 [V]", "Doppler [V]", "Doppler [V]"),
-        );
+        d.mid(1524., 35., 20., MINT, d.tr("Doppler [V]"));
         state.region = state.region.min(regions.len() - 1);
         if key(Key::ArrowUp) || key(Key::ArrowDown) {
             state.region = (state.region
@@ -2264,21 +1641,11 @@ impl App {
             state.magnitude = !state.magnitude
         }
         d.block(16., 144., 1304., 424., PANEL);
-        d.txt(
-            36.,
-            173.,
-            23.,
-            FG,
-            d.l(
-                "帧体  /  时隙 × 子载波",
-                "Body  /  slot × carrier",
-                "Cuerpo  /  slot × portadora",
-            ),
-        );
+        d.txt(36., 173., 23., FG, d.tr("Body  /  slot × carrier"));
         for (x, col, label) in [
-            (389., PILOT, d.l("导频", "Pilots", "Pilotos")),
-            (540., Ink::WHITE, d.l("中心空载波", "DC nulls", "Nulos DC")),
-            (739., ABSENT, d.l("缺样", "Missing", "Sin señal")),
+            (389., PILOT, d.tr("Pilots")),
+            (540., Ink::WHITE, d.tr("DC nulls")),
+            (739., ABSENT, d.tr("Missing")),
         ] {
             d.block(x, 165., 18., 18., col);
             d.txt(x + 28., 174., 19., DIM, label);
@@ -2291,9 +1658,9 @@ impl App {
             19.,
             MINT,
             if state.zoom {
-                d.l("全帧  [Z]", "Full  [Z]", "Todo  [Z]")
+                d.tr("Full  [Z]")
             } else {
-                d.l("放大  [Z]", "Zoom  [Z]", "Ampliar  [Z]")
+                d.tr("Zoom  [Z]")
             },
         );
         d.mid(
@@ -2302,9 +1669,9 @@ impl App {
             19.,
             MINT,
             if state.magnitude {
-                d.l("分区  [D]", "Regions  [D]", "Regiones  [D]")
+                d.tr("Regions  [D]")
             } else {
-                d.l("幅度  [D]", "Amplitude [D]", "Amplitud [D]")
+                d.tr("Amplitude [D]")
             },
         );
         let (x, y, w, h) = (92., 207., 1200., 270.);
@@ -2424,19 +1791,11 @@ impl App {
         let note = match grid::cell(s, k) {
             Cell::Pilot => format!(
                 "s {s}    k {k:+}      {}",
-                d.l(
-                    "边缘导频，用于跟踪公共相位与相位斜率，不计入 q。",
-                    "Pilot: common phase and slope tracking, excluded from q.",
-                    "Piloto de fase y pendiente, fuera de q."
-                )
+                d.tr("Pilot: common phase and slope tracking, excluded from q.")
             ),
             Cell::Null => format!(
                 "s {s}    k {k:+}      {}",
-                d.l(
-                    "中心空载波，不计入 q，无分配。",
-                    "DC null, not counted in q.",
-                    "Nulo central, fuera de q."
-                )
+                d.tr("DC null, not counted in q.")
             ),
             Cell::Data(i) => {
                 let id = g.region(i);
@@ -2460,13 +1819,13 @@ impl App {
         d.block(16., 580., 1304., 437., PANEL);
         for (u, t) in [
             (50., "#"),
-            (114., d.l("区域", "Area", "Zona")),
-            (238., d.l("调制", "Mod.", "Mod.")),
-            (378., d.l("起点 (s,q,k)", "First (s,q,k)", "Inicio (s,q,k)")),
-            (635., d.l("末点 (s,q,k)", "Last (s,q,k)", "Fin (s,q,k)")),
+            (114., d.tr("Area")),
+            (238., d.tr("Mod.")),
+            (378., d.tr("First (s,q,k)")),
+            (635., d.tr("Last (s,q,k)")),
             (890., "N"),
-            (1025., d.l("实测", "Measured", "Medidos")),
-            (1175., d.l("校验", "Checks", "Control")),
+            (1025., d.tr("Measured")),
+            (1175., d.tr("Checks")),
         ] {
             d.txt(u, 607., 19., DIM, t);
         }
@@ -2480,7 +1839,7 @@ impl App {
                 state.running = false
             }
             if i == state.region {
-                d.block(26., top, 1284., dy - 2., rgb(0x395573))
+                d.block(26., top, 1284., dy - 2., rgb(0x3c645b))
             }
             d.block(33., top + 3., 7., dy - 8., color(r.kind));
             let status = match r.kind {
@@ -2564,16 +1923,10 @@ impl App {
                     &mut state.page,
                     i32::from(next) - i32::from(prev),
                 );
-                (
-                    955.,
-                    d.l("星座图  [B]", "Scatter  [B]", "Constelación  [B]"),
-                )
+                (955., d.tr("Scatter  [B]"))
             } else {
                 inspect(d, f, state.region, state.focus);
-                (
-                    154.,
-                    d.l("字节结构  [B]", "Byte layout  [B]", "Estructura  [B]"),
-                )
+                (154., d.tr("Byte layout  [B]"))
             };
             d.block(1660., y, 220., 45., GRID);
             d.mid(1770., y + 23., 20., MINT, label);
@@ -2581,23 +1934,11 @@ impl App {
             inspect(d, f, state.region, state.focus)
         }
         let note = if f.time_ms < 0. {
-            d.l(
-                "* PSS 起点外推，帧体完整",
-                "* PSS start extrapolated, body complete",
-                "* Inicio PSS extrapolado, cuerpo completo",
-            )
+            d.tr("* PSS start extrapolated, body complete")
         } else if g.observed < grid::SIZE {
-            d.l(
-                "* 截断帧，灰区仅有头部预测",
-                "* Truncated, gray area is predicted only",
-                "* Truncada, gris solo predicción",
-            )
+            d.tr("* Truncated, gray area is predicted only")
         } else {
-            d.l(
-                "附录 A   /   统一 H1 增益，最多 4000 点",
-                "Appendix A   /   H1 gain, up to 4000 points",
-                "Apéndice A   /   ganancia H1, hasta 4000 puntos",
-            )
+            d.tr("Appendix A   /   H1 gain, up to 4000 points")
         };
         d.txt(
             32.,
@@ -2616,11 +1957,7 @@ impl App {
             1050.,
             19.,
             DIM,
-            d.l(
-                "左右切帧   ·   上下选区   ·   [ ] 逐资源   ·   点击图中采样点",
-                "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid",
-                "Izq./der. trama   ·   Arriba/abajo zona   ·   [ ] recorrer RE",
-            ),
+            d.tr("Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid"),
         );
         d.num(
             1798.,
