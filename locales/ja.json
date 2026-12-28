@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → フレーム · ↑ ↓ 領域 · [ ] RE · フレーム格子",
   "Future beam allocation candidates": "将来のビーム割り当て候補",
   "Mint = candidate. Dim = outside test.": "緑は候補、暗い組は対象外",
-  "Observed reference   = same   ≠ changed": "観測した基準点　= 同一　≠ 変化"
+  "Observed reference   = same   ≠ changed": "観測した基準点　= 同一　≠ 変化",
+  "Same reference": "基準点が同じ",
+  "Reference changed": "基準点が変化",
+  "Beyond last frame": "最終フレーム後",
+  "No match": "対応なし",
+  "Adjacent byte": "直後のバイト",
+  "Next candidate": "次の候補",
+  "No eligible slot": "候補スロットなし",
+  "Result": "結果",
+  "Check complete groups before K.": "K より前の完全な組だけを照合。",
+  "Bytes come from later frames.": "表のバイトは後続フレームの実測値。",
+  "Raw bits [D]": "ビット表示 [D]",
+  "Value (byte)": "観測値",
+  "Delay": "遅延"
 }

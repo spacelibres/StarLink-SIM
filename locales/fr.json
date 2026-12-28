@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → Trame · ↑ ↓ Zone · [ ] RE · Grille",
   "Future beam allocation candidates": "Futures affectations de faisceau possibles",
   "Mint = candidate. Dim = outside test.": "Vert : candidat · sombre : hors test",
-  "Observed reference   = same   ≠ changed": "Référence reçue   = identique   ≠ modifiée"
+  "Observed reference   = same   ≠ changed": "Référence reçue   = identique   ≠ modifiée",
+  "Same reference": "Même point",
+  "Reference changed": "Point différent",
+  "Beyond last frame": "Après la fin",
+  "No match": "Sans paire",
+  "Adjacent byte": "Octet adjacent",
+  "Next candidate": "Prochaine trame",
+  "No eligible slot": "Aucun créneau valide",
+  "Result": "Bilan",
+  "Check complete groups before K.": "Groupes complets avant K seulement.",
+  "Bytes come from later frames.": "Octets des trames suivantes.",
+  "Raw bits [D]": "Bits bruts [D]",
+  "Value (byte)": "Valeur",
+  "Delay": "Délai"
 }

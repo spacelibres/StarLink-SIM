@@ -417,7 +417,7 @@ pub fn detail(
     pinned: Option<bool>,
     t: f64,
     allocation: Option<usize>,
-    beam: bool,
+    beam: Option<bool>,
 ) {
     d.block(1344., 76., 560., 933., PANEL);
     let x = 1362.;
@@ -473,9 +473,13 @@ pub fn detail(
         }
         return;
     }
-    if beam {
+    if let Some(bits) = beam {
         if let Some((frame, capture)) = f.zip(r.and_then(|row| row.capture)) {
-            beam_table(d, frame, capture);
+            if bits {
+                beam_table(d, frame, capture)
+            } else {
+                beam_summary(d, frame, capture)
+            }
         } else {
             d.mid(1624., 520., 23., DIM, d.tr("No complete frame"));
         }
@@ -569,54 +573,39 @@ pub fn detail(
             MINT,
             d.tr("Future beam allocation candidates"),
         );
-        if let Some(frame) = f {
-            let t = &frame.ofdm.clock;
-            if let Some(a) = &t.after_ground {
+        if let Some((frame, c)) = f.zip(r.and_then(|row| row.capture))
+            && let Some(a) = frame.ofdm.clock.after_ground.as_ref()
+        {
+            d.txt(x, 921., 19., DIM, d.tr("Adjacent byte"));
+            d.num(
+                x + 287.,
+                921.,
+                20.,
+                FG,
+                format!("{}   (0x{:02X})", a.adjacent_byte, a.adjacent_byte),
+            );
+            if let Some(next) = c.beam_candidates(frame).first() {
+                d.txt(x, 953., 19., DIM, d.tr("Next candidate"));
                 d.num(
-                    x,
-                    921.,
-                    20.,
+                    x + 220.,
+                    953.,
+                    21.,
                     FG,
-                    format!(
-                        "F {}   +0 {:02X}   W {:04X}   K {}  J {}",
-                        t.counter,
-                        a.adjacent_byte,
-                        a.timing_word,
-                        t.countdown.unwrap_or_default(),
-                        t.groups.unwrap_or_default()
-                    ),
+                    format!("F {}   +{:.2} ms", next.counter, next.delay_ms),
                 );
-                for (i, n) in a.slot_nibbles.iter().enumerate() {
-                    let at = x + i as f32 * 37.5;
-                    let active = a.candidate(i * 4).is_some();
-                    d.block(
-                        at,
-                        940.,
-                        34.,
-                        30.,
-                        if active && *n != 0 { GRID } else { PLOT },
-                    );
-                    d.mid(
-                        at + 17.,
-                        955.,
-                        20.,
-                        if active { MINT } else { DIM },
-                        format!("{n:X}"),
-                    );
-                }
-                let first = (4..56).find(|&delta| a.candidate(delta) == Some(true));
-                let next = first.map_or("—".to_string(), |v| {
-                    format!("F+{v} → {}", t.counter + v as u64)
-                });
+                let (label, col) = reference_label(d, next.check);
+                d.txt(x, 985., 20., col, label);
                 d.num(
-                    x,
-                    989.,
-                    18.,
-                    GOLD,
-                    format!("i 0…13   {next}    F % 57 = {}", t.counter % 57),
+                    x + 275.,
+                    985.,
+                    19.,
+                    DIM,
+                    format!("F {} → {}", frame.ofdm.clock.counter, next.counter),
                 );
-                return;
+            } else {
+                d.txt(x, 963., 20., GOLD, d.tr("No eligible slot"))
             }
+            return;
         }
         d.mid(1624., 949., 20., DIM, d.tr("No sample"));
         return;
@@ -650,6 +639,143 @@ pub fn detail(
         FG,
         f.map_or("--".into(), |s| s.cw.to_string()),
     );
+}
+
+fn reference_label(d: &Canvas, state: starlink_sim::ReferenceCheck) -> (&'static str, Ink) {
+    use starlink_sim::ReferenceCheck::*;
+    match state {
+        Same => (d.tr("Same reference"), MINT),
+        Changed => (d.tr("Reference changed"), GOLD),
+        Outside => (d.tr("Beyond last frame"), DIM),
+        Unmatched => (d.tr("No match"), DIM),
+    }
+}
+fn beam_summary(d: &Canvas, f: &Frame, c: &Capture) {
+    use starlink_sim::ReferenceCheck;
+    let x = 1362.;
+    let t = &f.ofdm.clock;
+    let Some(a) = &t.after_ground else {
+        d.mid(1624., 520., 20., DIM, d.tr("No sample"));
+        return;
+    };
+    let candidates = c.beam_candidates(f);
+    let same = candidates
+        .iter()
+        .filter(|r| r.check == ReferenceCheck::Same)
+        .count();
+    let changed = candidates
+        .iter()
+        .filter(|r| r.check == ReferenceCheck::Changed)
+        .count();
+    d.txt(
+        x,
+        169.,
+        24.,
+        MINT,
+        d.tr("Future beam allocation candidates"),
+    );
+    d.num(x + 395., 169., 21., FG, format!("F {}", t.counter));
+    d.block(x, 197., 524., 133., PLOT);
+    d.txt(x + 12., 221., 20., DIM, d.tr("Adjacent byte"));
+    d.num(
+        x + 292.,
+        221.,
+        23.,
+        FG,
+        format!("{}   (0x{:02X})", a.adjacent_byte, a.adjacent_byte),
+    );
+    let h3 = starlink_sim::doppler::predict(f, None)
+        .and_then(|p| p.compatible_h3_centers.into_iter().next())
+        .map_or("—".to_owned(), |(_, id)| id);
+    d.txt(x + 12., 258., 20., DIM, d.tr("Region candidate"));
+    d.num(x + 258., 258., 21., FG, format!("H3 {h3}"));
+    if let Some([lat, lon]) = f.ground {
+        d.num(
+            x + 12.,
+            300.,
+            21.,
+            FG,
+            format!(
+                "{:.6}° {}      {:.6}° {}",
+                lat.abs(),
+                if lat >= 0. { "N" } else { "S" },
+                lon.abs(),
+                if lon >= 0. { "E" } else { "W" }
+            ),
+        );
+    }
+    if let Some(first) = candidates.first() {
+        d.txt(x, 364., 20., DIM, d.tr("Next candidate"));
+        d.num(
+            x + 220.,
+            364.,
+            24.,
+            GOLD,
+            format!("F {}   +{:.2} ms", first.counter, first.delay_ms),
+        );
+    } else {
+        d.txt(x, 364., 21., GOLD, d.tr("No eligible slot"));
+    }
+    d.block(x, 392., 524., 40., GRID);
+    for (dx, title) in [
+        (8., d.tr("Frame")),
+        (98., d.tr("Delay")),
+        (169., "ms"),
+        (215., d.tr("Value (byte)")),
+        (299., d.tr("Result")),
+    ] {
+        d.txt(x + dx, 412., 18., FG, title);
+    }
+    for (i, cand) in candidates.iter().enumerate() {
+        let y = 458. + i as f32 * 34.;
+        if i % 2 == 0 {
+            d.block(x, y - 16., 524., 32., PLOT);
+        }
+        d.num(x + 8., y, 21., FG, cand.counter);
+        d.num(x + 108., y, 21., FG, format!("{:.2}", cand.delay_ms));
+        d.num(
+            x + 211.,
+            y,
+            21.,
+            FG,
+            cand.observed_byte.map_or("—".to_owned(), |v| v.to_string()),
+        );
+        let (label, col) = reference_label(d, cand.check);
+        d.txt(x + 299., y, 18., col, label);
+    }
+    if candidates.is_empty() {
+        d.num(
+            x,
+            477.,
+            21.,
+            DIM,
+            format!(
+                "K = {}     J = {}     W = 0x{:04X}",
+                t.countdown.unwrap_or_default(),
+                t.groups.unwrap_or_default(),
+                a.timing_word
+            ),
+        );
+        d.txt(x, 528., 19., FG, d.tr("Check complete groups before K."));
+    }
+    d.line(x, 866., 1886., 866., 1., GRID);
+    d.txt(
+        x,
+        895.,
+        19.,
+        MINT,
+        format!("{}  {}", d.tr("Same reference"), same),
+    );
+    d.txt(
+        x + 257.,
+        895.,
+        19.,
+        GOLD,
+        format!("{}  {}", d.tr("Reference changed"), changed),
+    );
+    d.txt(x, 939., 18., DIM, d.tr("Bytes come from later frames."));
+    d.txt(x, 977., 20., MINT, d.tr("Raw bits [D]"));
+    d.num(x + 246., 977., 19., FG, "←  F  →      [B]  −");
 }
 
 fn beam_table(d: &Canvas, f: &Frame, c: &Capture) {
@@ -769,7 +895,7 @@ fn beam_table(d: &Canvas, f: &Frame, c: &Capture) {
         DIM,
         format!("CFO {:+.1} Hz   ΔF = 4i + d", f.cfo_hz),
     );
-    d.num(x, 980., 21., MINT, "[B]  −     ←  F  →      [O]  OFDM");
+    d.num(x, 980., 21., MINT, "[D]  ↩     ←  F  →      [B]  −");
 }
 
 fn physical(d: &Canvas, f: &Frame, index: usize, col: Ink) {

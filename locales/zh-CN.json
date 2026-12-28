@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "左右切帧   ·   上下选区   ·   [ ] 逐资源   ·   点击图中采样点",
   "Future beam allocation candidates": "未来波束分配候选",
   "Mint = candidate. Dim = outside test.": "薄荷绿为候选时隙，暗色组不参与核对",
-  "Observed reference   = same   ≠ changed": "后续实收参考点　= 相同　≠ 变化"
+  "Observed reference   = same   ≠ changed": "后续实收参考点　= 相同　≠ 变化",
+  "Same reference": "参考点未变",
+  "Reference changed": "参考点变化",
+  "Beyond last frame": "超出录播范围",
+  "No match": "没有配对帧",
+  "Adjacent byte": "波束候选值（相邻字节）",
+  "Next candidate": "下一候选帧",
+  "No eligible slot": "本帧没有可核对的候选时隙",
+  "Result": "核对结果",
+  "Check complete groups before K.": "只核对倒计数 K 之前的完整四帧组。",
+  "Bytes come from later frames.": "实收值来自目标帧，横线表示没有该帧读数。",
+  "Raw bits [D]": "查看原始位图 [D]",
+  "Value (byte)": "实收值",
+  "Delay": "延时"
 }

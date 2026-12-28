@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → فریم · ↑ ↓ ناحیه · [ ] RE · شبکه فریم",
   "Future beam allocation candidates": "گزینه‌های تخصیص آینده پرتو",
   "Mint = candidate. Dim = outside test.": "سبز نامزد و تیره خارج از آزمون است",
-  "Observed reference   = same   ≠ changed": "مرجع ثبت شده   = یکسان   ≠ تغییر"
+  "Observed reference   = same   ≠ changed": "مرجع ثبت شده   = یکسان   ≠ تغییر",
+  "Same reference": "مرجع یکسان",
+  "Reference changed": "مرجع تغییر کرد",
+  "Beyond last frame": "پس از آخرین فریم",
+  "No match": "بدون تطابق",
+  "Adjacent byte": "بایت بعدی",
+  "Next candidate": "فریم احتمالی بعد",
+  "No eligible slot": "بدون بازه مناسب",
+  "Result": "نتیجه",
+  "Check complete groups before K.": "فقط گروه کامل پیش از K",
+  "Bytes come from later frames.": "بایت‌ها از فریم‌های بعدی هستند",
+  "Raw bits [D]": "بیت‌ها [D]",
+  "Value (byte)": "مقدار",
+  "Delay": "زمان"
 }

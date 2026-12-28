@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → إطار · ↑ ↓ منطقة · [ ] RE · شبكة الإطار",
   "Future beam allocation candidates": "تخصيصات الحزمة المحتملة لاحقا",
   "Mint = candidate. Dim = outside test.": "الأخضر مرشح والداكن خارج الاختبار",
-  "Observed reference   = same   ≠ changed": "المرجع المرصود  = مطابق  ≠ مختلف"
+  "Observed reference   = same   ≠ changed": "المرجع المرصود  = مطابق  ≠ مختلف",
+  "Same reference": "المرجع نفسه",
+  "Reference changed": "تغير المرجع",
+  "Beyond last frame": "بعد آخر إطار",
+  "No match": "لا تطابق",
+  "Adjacent byte": "البايت التالي",
+  "Next candidate": "الإطار المرشح التالي",
+  "No eligible slot": "لا توجد فتحة مطابقة",
+  "Result": "النتيجة",
+  "Check complete groups before K.": "المجموعات الكاملة قبل K فقط",
+  "Bytes come from later frames.": "البايتات من الإطارات اللاحقة",
+  "Raw bits [D]": "البتات [D]",
+  "Value (byte)": "القيمة",
+  "Delay": "تأخير"
 }

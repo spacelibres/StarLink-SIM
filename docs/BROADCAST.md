@@ -52,9 +52,22 @@
 
 ## 未来波束分配候选
 
-单源和八视图回放共用这一页。若右侧显示 OFDM，按 O 切到广播详情。区域候选下方的 14 格依次对应 i = 0…13。点击该区域或按 B 暂停并展开 14 × 4 位图，按左右键切帧，再按 B 收起。按命令直接打开示例 `starlink-sim --source 250 --time 14 --beam --lang zh-CN --paused`。
+单源和八视图回放共用这一页。若右侧显示 OFDM，按 O 切到广播详情。区域候选下方给出当前波束候选值、下一候选帧、预计延时和参考点核对结果。点击该区域或按 B 暂停并展开列表，按左右键切帧，按 D 切换原始位图，再按 B 收起。按命令直接打开示例 `starlink-sim --source 250 --time 14 --beam --lang zh-CN --paused`。
 
 ![广播详情 / Broadcast details](images/beam.png)
+
+**怎样读第一行**
+
+U03 的波束候选值为 **107**，即紧随参考向量的字节 0x6B。下一行候选指向 6955，按 750 帧/秒换算，比当前帧晚 4 × 1000 / 750 ≈ 5.33 ms。录播中的 6955 帧也读出 107，参考点未变。表中 7 行有相同参考点，3 行超出录播范围，超出部分的值留空。参考点变化通过两帧的参考坐标直接比较。H3 为按坐标算出的最粗相容网格。相邻字节单独列出，不作为小区编号。
+
+| 录播 / Capture | 相邻字节 / Byte | 参考网格候选 / Derived H3 | 参考坐标 / Reference |
+|---|---:|---|---|
+| U | 107 (0x6B) | 86489e227ffffff | 30.281491° N, 97.623993° W |
+| L | 121 (0x79) | 851196c7fffffff | 50.292173° N, 35.857573° E |
+
+HTML 图册可展开每一帧的时间表。JSON 的 `captures[].atlas[].beam_candidates` 保存目标计数、相隔帧数、预计延时、实收字节、参考坐标及核对状态。
+
+![按 D 查看原始位图 / D for raw bits](images/bits.png)
 
 U03 的 F = 6951，W = 0x0C5A，K = 45，J = 6。第 1 组的 0 位为 1，对应 6955。第 1–7 组在文件内找到 6955、6959、6963、6967、6971、6975、6979，七个参考向量均与源帧相同。第 8–10 组仍有置位，但目标已超过录播末端。第 11 组覆盖偏移 44–47，跨越 K，整组排除。灰暗组只展示原位值。薄荷绿色表示参与检查的置位，等号表示后续实收参考坐标相同，不等号表示变化。没有符号表示无配对结果。
 
@@ -108,7 +121,9 @@ Lean 的 padding_unique 和 unit_key_bound 分别证明给定容量与记录长�
 
 ### Future beam allocation candidates
 
-In single-source and eight-view replay, press O if OFDM is visible. Click the region in Broadcast or press B to pause and expand 14 nibbles into 56 bits. Use the arrow keys to step, then B to collapse. Launch with `starlink-sim --source 250 --time 14 --beam --lang en --paused`.
+In single-source and eight-view replay, press O if OFDM is visible. Click the region in Broadcast or press B to pause and see the time-ordered list. Press D to toggle the 56 raw bits. Use the arrow keys to step, then B to collapse. Launch with `starlink-sim --source 250 --time 14 --beam --lang en --paused`.
+
+Read U03 as follows. Its candidate value is 107 (0x6B), the raw byte after the reference. Frame 6955 is four frames or about 5.33 ms later at 750 frames/s. It also contains 107 and the same reference. Seven targets have matching coordinates. Three targets fall outside the archive and have blank values. Compare reference coordinates directly. H3 is the coarsest compatible grid derived from the coordinates. The byte is tracked separately from the grid index. Expand any frame in the atlas or read `captures[].atlas[].beam_candidates` for counters, frame differences, nominal delays, observed bytes, reference coordinates and comparison results.
 
 For U03, F = 6951, W = 0x0C5A, K = 45 and J = 6. Group 1 bit 0 points to 6955. Groups 1–7 match 6955, 6959, 6963, 6967, 6971, 6975 and 6979 with unchanged references. Groups 8–10 have set bits beyond the recording. Group 11 spans offsets 44–47 and crosses K. Dim groups show raw bits only. Mint indicates an eligible set bit. The signs = and ≠ compare the observed reference coordinates with the source. No sign means no comparison. The time bitmap and later reference fields are distinct observations. Legacy clear-bit matches show why a zero cannot itself indicate a switch.
 

@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → Ramka · ↑ ↓ Obszar · [ ] RE · Siatka",
   "Future beam allocation candidates": "Możliwe przyszłe przydziały wiązki",
   "Mint = candidate. Dim = outside test.": "Zielony = kandydat · ciemny = poza testem",
-  "Observed reference   = same   ≠ changed": "Punkt odniesienia   = ten sam   ≠ zmiana"
+  "Observed reference   = same   ≠ changed": "Punkt odniesienia   = ten sam   ≠ zmiana",
+  "Same reference": "Ten sam punkt",
+  "Reference changed": "Zmiana punktu",
+  "Beyond last frame": "Po końcu zapisu",
+  "No match": "Brak pary",
+  "Adjacent byte": "Kolejny bajt",
+  "Next candidate": "Następna ramka",
+  "No eligible slot": "Brak pasującego slotu",
+  "Result": "Wynik",
+  "Check complete groups before K.": "Tylko pełne grupy przed K.",
+  "Bytes come from later frames.": "Bajty z późniejszych ramek.",
+  "Raw bits [D]": "Bity [D]",
+  "Value (byte)": "Bajt",
+  "Delay": "Δt"
 }

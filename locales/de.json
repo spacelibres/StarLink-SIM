@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → Frame · ↑ ↓ Bereich · [ ] RE · Raster",
   "Future beam allocation candidates": "Mögliche künftige Strahlzuweisung",
   "Mint = candidate. Dim = outside test.": "Mint = Kandidat · dunkel = ungeprüft",
-  "Observed reference   = same   ≠ changed": "Referenz   = gleich   ≠ geändert"
+  "Observed reference   = same   ≠ changed": "Referenz   = gleich   ≠ geändert",
+  "Same reference": "Gleicher Punkt",
+  "Reference changed": "Anderer Punkt",
+  "Beyond last frame": "Nach Aufnahme",
+  "No match": "Kein Treffer",
+  "Adjacent byte": "Folgebyte",
+  "Next candidate": "Nächster Frame",
+  "No eligible slot": "Kein gültiger Slot",
+  "Result": "Prüfung",
+  "Check complete groups before K.": "Nur ganze Gruppen vor K prüfen.",
+  "Bytes come from later frames.": "Bytes aus späteren Frames.",
+  "Raw bits [D]": "Rohbits [D]",
+  "Value (byte)": "Wert",
+  "Delay": "Δt"
 }

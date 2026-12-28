@@ -58,6 +58,67 @@ pub struct Frame {
     pub control: records::Layout,
     pub grid: grid::Grid,
 }
+/// Rows are ordered by nominal delay, not by fit. Matching is retrospective.
+#[derive(Debug, serde::Serialize, PartialEq, Eq, Copy, Clone)]
+#[serde(rename_all = "snake_case")]
+pub enum ReferenceCheck {
+    Same,
+    Changed,
+    Outside,
+    Unmatched,
+}
+#[derive(Debug, serde::Serialize)]
+pub struct BeamCandidate {
+    pub counter: u64,
+    pub delta: usize,
+    pub delay_ms: f64,
+    pub observed_byte: Option<u8>,
+    pub observed_reference_deg: Option<[f64; 2]>,
+    pub check: ReferenceCheck,
+}
+impl Capture {
+    pub fn beam_candidates(&self, f: &Frame) -> Vec<BeamCandidate> {
+        let t = &f.ofdm.clock;
+        let Some(a) = &t.after_ground else {
+            return vec![];
+        };
+        let last = self
+            .atlas()
+            .map(|g| g.time_ms)
+            .reduce(f64::max)
+            .unwrap_or(f.time_ms);
+        (4..56)
+            .filter(|&i| a.candidate(i) == Some(true))
+            .map(|delta| {
+                let counter = t.counter + delta as u64;
+                let delay_ms = delta as f64 * 1000. / 750.;
+                let mut matches = self
+                    .atlas()
+                    .filter(|g| g.ofdm.clock.counter == counter && f.slot_match(g) == Some(true));
+                let one = matches.next().filter(|_| matches.next().is_none());
+                let observed_byte = one
+                    .and_then(|g| g.ofdm.clock.after_ground.as_ref())
+                    .map(|v| v.adjacent_byte);
+                let observed_reference_deg = one.and_then(|g| g.ground);
+                let check = match f.ground.zip(observed_reference_deg) {
+                    Some((p, q)) if p == q => ReferenceCheck::Same,
+                    Some(_) => ReferenceCheck::Changed,
+                    None if f.time_ms + delay_ms > last + 0.05 / 0.75 => ReferenceCheck::Outside,
+                    None => ReferenceCheck::Unmatched,
+                };
+                BeamCandidate {
+                    counter,
+                    delta,
+                    delay_ms,
+                    observed_byte,
+                    observed_reference_deg,
+                    check,
+                }
+            })
+            .collect()
+    }
+}
+
 impl Frame {
     /// Compare observations from the same capture, without filling any gaps.
     pub fn slot_match(&self, next: &Frame) -> Option<bool> {

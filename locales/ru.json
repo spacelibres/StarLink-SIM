@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → Кадр · ↑ ↓ Область · [ ] RE · Сетка",
   "Future beam allocation candidates": "Варианты назначения луча",
   "Mint = candidate. Dim = outside test.": "Мятный — кандидат, тёмный — вне теста",
-  "Observed reference   = same   ≠ changed": "Опорная точка   = та же   ≠ изменилась"
+  "Observed reference   = same   ≠ changed": "Опорная точка   = та же   ≠ изменилась",
+  "Same reference": "Та же точка",
+  "Reference changed": "Точка изменилась",
+  "Beyond last frame": "За концом записи",
+  "No match": "Нет пары",
+  "Adjacent byte": "Следующий байт",
+  "Next candidate": "Следующий кадр",
+  "No eligible slot": "Нет слотов для сверки",
+  "Result": "Итог",
+  "Check complete groups before K.": "Только полные группы до K.",
+  "Bytes come from later frames.": "Байты из следующих кадров.",
+  "Raw bits [D]": "Биты [D]",
+  "Value (byte)": "Байт",
+  "Delay": "Δt"
 }

@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → Quadro · ↑ ↓ Área · [ ] RE · Grade",
   "Future beam allocation candidates": "Possíveis alocações futuras do feixe",
   "Mint = candidate. Dim = outside test.": "Verde indica candidato · escuro sem teste",
-  "Observed reference   = same   ≠ changed": "Referência   = igual   ≠ alterada"
+  "Observed reference   = same   ≠ changed": "Referência   = igual   ≠ alterada",
+  "Same reference": "Mesmo ponto",
+  "Reference changed": "Ponto diferente",
+  "Beyond last frame": "Após a gravação",
+  "No match": "Sem par",
+  "Adjacent byte": "Byte adjacente",
+  "Next candidate": "Próximo quadro",
+  "No eligible slot": "Sem intervalo válido",
+  "Result": "Análise",
+  "Check complete groups before K.": "Só grupos completos antes de K.",
+  "Bytes come from later frames.": "Bytes dos quadros seguintes.",
+  "Raw bits [D]": "Bits [D]",
+  "Value (byte)": "Valor",
+  "Delay": "Atraso"
 }

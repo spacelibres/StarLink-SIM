@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → Çerçeve · ↑ ↓ Alan · [ ] RE · Izgara",
   "Future beam allocation candidates": "Gelecek ışın tahsisi adayları",
   "Mint = candidate. Dim = outside test.": "Yeşil = aday · koyu = test dışı",
-  "Observed reference   = same   ≠ changed": "Referans   = aynı   ≠ değişti"
+  "Observed reference   = same   ≠ changed": "Referans   = aynı   ≠ değişti",
+  "Same reference": "Aynı nokta",
+  "Reference changed": "Nokta değişti",
+  "Beyond last frame": "Kayıt sonrası",
+  "No match": "Eşleşme yok",
+  "Adjacent byte": "Sonraki bayt",
+  "Next candidate": "Sonraki aday",
+  "No eligible slot": "Uygun yuva yok",
+  "Result": "Sonuç",
+  "Check complete groups before K.": "K öncesi tam grupları denetle.",
+  "Bytes come from later frames.": "Baytlar sonraki karelerden gelir.",
+  "Raw bits [D]": "Ham bitler [D]",
+  "Value (byte)": "Değer",
+  "Delay": "Δt"
 }

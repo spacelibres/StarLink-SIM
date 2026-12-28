@@ -60,6 +60,23 @@ fn slot_observations() {
                 count[usize::from(bit)] += 1;
             }
         }
+        if profile == Profile::Ut {
+            use starlink_sim::ReferenceCheck::{Outside, Same};
+            let u03 = c.atlas().nth(2).unwrap();
+            let rows = c.beam_candidates(u03);
+            assert_eq!(rows.len(), 10);
+            for (i, row) in rows.iter().enumerate() {
+                assert_eq!(row.counter, 6955 + 4 * i as u64);
+                assert_eq!(row.check, if i < 7 { Same } else { Outside });
+                assert_eq!(row.observed_byte, (i < 7).then_some(107));
+                assert_eq!(
+                    row.observed_reference_deg,
+                    if i < 7 { u03.ground } else { None }
+                );
+            }
+            assert_eq!(format!("{:.2}", rows[0].delay_ms), "5.33");
+            assert!(c.beam_candidates(c.atlas().nth(1).unwrap()).is_empty());
+        }
         assert_eq!(count, expected);
     }
 }

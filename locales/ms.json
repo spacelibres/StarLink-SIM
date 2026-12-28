@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → Bingkai · ↑ ↓ Kawasan · [ ] RE · Grid",
   "Future beam allocation candidates": "Calon peruntukan alur seterusnya",
   "Mint = candidate. Dim = outside test.": "Hijau = calon · gelap = di luar ujian",
-  "Observed reference   = same   ≠ changed": "Rujukan   = sama   ≠ berubah"
+  "Observed reference   = same   ≠ changed": "Rujukan   = sama   ≠ berubah",
+  "Same reference": "Titik sama",
+  "Reference changed": "Titik berubah",
+  "Beyond last frame": "Selepas akhir",
+  "No match": "Tiada padanan",
+  "Adjacent byte": "Bait seterusnya",
+  "Next candidate": "Calon berikut",
+  "No eligible slot": "Tiada slot sah",
+  "Result": "Hasil",
+  "Check complete groups before K.": "Hanya kumpulan lengkap sebelum K.",
+  "Bytes come from later frames.": "Bait daripada bingkai seterusnya.",
+  "Raw bits [D]": "Bit mentah [D]",
+  "Value (byte)": "Nilai",
+  "Delay": "Jeda"
 }

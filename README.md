@@ -2,7 +2,7 @@
 
 # StarLink-SIM
 
-**v0.1.17** · Rust 2024 · [官网 / Website](https://spacelibres.github.io/StarLink-SIM/) · [下载 / Releases](https://github.com/spacelibres/StarLink-SIM/releases/latest) · [中文](#zh) · [English](#en) · [研究文档 / Research](#research) · [版本记录 / Changelog](CHANGELOG.md)
+**v0.1.18** · Rust 2024 · [官网 / Website](https://spacelibres.github.io/StarLink-SIM/) · [下载 / Releases](https://github.com/spacelibres/StarLink-SIM/releases/latest) · [中文](#zh) · [English](#en) · [研究文档 / Research](#research) · [版本记录 / Changelog](CHANGELOG.md)
 
 离线查看 Ku 波段录播中的 OFDM 资源、星座和校验结果，或按 UTC 回放 S 波段功率谱。所有分析在本机运行。
 
@@ -44,7 +44,7 @@ cargo run --release --locked -- --video --lang zh-CN --time 15.4 --paused
 | 视图 | 操作 |
 | --- | --- |
 | 通用 | F2 选择语言，L 循环切换，F11 全屏，Esc 退出菜单或全屏 |
-| 监测台 | M 切换可用来源与模式，G 进入帧格，O 切换广播与分配，B 展开未来波束分配候选，空格播放或暂停，S 变速，P 峰值保持，1–8 锁定，R 轮播 |
+| 监测台 | M 切换可用来源与模式，G 进入帧格，O 切换广播与分配，B 展开未来波束分配候选，D 切换原始位图，空格播放或暂停，S 变速，P 峰值保持，1–8 锁定，R 轮播 |
 | 帧格 | M 换来源，← → 换帧，↑ ↓ 选区，点击格子后用 [ 和 ] 逐点移动，D 切换幅度，Z 放大，空格每 1.5 秒切一帧 |
 | 记录 | 选 02 广播区或分配区后按 B，Page Up / Page Down 翻页，V 查看参考多普勒 |
 | S 波段 | T 输入 UTC，Enter 确认。点击日期、进度条或瀑布图定位，← → 逐条，S 变速，R 循环，Z 切换频宽 |
@@ -73,14 +73,14 @@ Clone and build with the commands above using stable Rust with edition 2024 supp
 
 ![未来波束分配候选 / Future beam allocation candidates](docs/images/beam.png)
 
-*图 3b · 在广播详情点击区域候选或按 B，读出 U03 的 14 组位图。 / Fig. 3b · Click the region in Broadcast or press B to inspect the 14 groups of U03.*
+*图 3b · 在广播详情点击区域候选或按 B，查看 U03 的候选值 107 和晚 5.33 ms 的下一候选帧。 / Fig. 3b · Click the region in Broadcast or press B to see the U03 candidate byte 107 and next frame at +5.33 ms.*
 
 ### Controls
 
 | View | Action |
 | --- | --- |
 | All | F2 selects a locale, L cycles, F11 toggles fullscreen, Esc closes the picker or fullscreen |
-| Monitor | M cycles available modes, G opens the grid, O toggles broadcast and allocations, B expands future beam allocation candidates, Space toggles playback, S changes speed, P holds peaks, 1–8 pin views and R resumes rotation |
+| Monitor | M cycles available modes, G opens the grid, O toggles broadcast and allocations, B shows future beam allocation candidates, D toggles raw bits, Space toggles playback, S changes speed, P holds peaks, 1–8 pin views and R resumes rotation |
 | Grid | M switches captures. Left/right select frames, up/down select regions. Click a cell and step with [ and ]. D switches magnitude, Z zooms, Space advances every 1.5 seconds |
 | Records | Select region 02 or an allocation. B shows bytes. Page Up and Page Down navigate. V shows reference Doppler |
 | S band | T accepts UTC, Enter confirms. Select a day, timeline or waterfall position. Left/right step, S changes speed, R loops, Z changes span |

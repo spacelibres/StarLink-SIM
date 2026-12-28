@@ -25,6 +25,7 @@ struct App {
     bands: replay::Replay,
     ofdm: bool,
     beam: bool,
+    beam_bits: bool,
     allocation: usize,
     time: f64,
     playing: bool,
@@ -75,6 +76,7 @@ impl App {
             bands: replay::Replay::new(&captures),
             eight,
             ofdm: (flag("--ofdm") || eight) && !flag("--beam"),
+            beam_bits: flag("--beam-bits"),
             beam: flag("--beam") && (eight || source > 0),
             allocation: arg("--allocation")
                 .and_then(|s| s.parse::<usize>().ok())
@@ -267,7 +269,9 @@ impl App {
         }
         if (self.eight || self.source > 0)
             && (key(Key::B)
-                || (!self.ofdm
+                || (self.beam && click("beam-back", 1730., 958., 165., 45., "[B]"))
+                || (!self.beam
+                    && !self.ofdm
                     && click(
                         "beam",
                         1352.,
@@ -277,11 +281,15 @@ impl App {
                         d.tr("Future beam allocation candidates"),
                     )))
         {
+            self.beam_bits = false;
             self.beam = !self.beam;
             self.ofdm = false;
             if self.beam {
                 self.playing = false;
             }
+        }
+        if self.beam && (key(Key::D) || click("bits", 1353., 958., 218., 45., "[D]")) {
+            self.beam_bits = !self.beam_bits;
         }
         if key(Key::P) || click("hold", 1062., 85., 177., 43., d.tr("Toggle peak hold   P")) {
             self.hold = !self.hold
@@ -555,7 +563,7 @@ impl App {
             c.is_none().then_some(self.pin.is_some()),
             t,
             self.ofdm.then_some(self.allocation),
-            self.beam,
+            self.beam.then_some(self.beam_bits),
         );
         let cursor = 16. + 1888. * (self.time / self.length()) as f32;
         d.line(16., 1022., 1904., 1022., 3., GRID);
@@ -752,7 +760,7 @@ fn main() -> anyhow::Result<()> {
              "states":c.frames,"edge":c.edge,
              "doppler_arc":starlink_sim::doppler::arc_check(c,false),
              "m28_arc":starlink_sim::doppler::arc_check(c,true),
-             "atlas":c.atlas().enumerate().map(|(i,f)|serde_json::json!({"label":atlas::title(c.profile,i),"gps":f.gps,"observed":f.grid.observed,"reference_prediction":starlink_sim::doppler::predict(f,c.rf(rf))})).collect::<Vec<_>>()
+             "atlas":c.atlas().enumerate().map(|(i,f)|serde_json::json!({"label":atlas::title(c.profile,i),"gps":f.gps,"observed":f.grid.observed,"beam_candidates":c.beam_candidates(f),"reference_prediction":starlink_sim::doppler::predict(f,c.rf(rf))})).collect::<Vec<_>>()
             })
         }).collect::<Vec<_>>();
         let report = serde_json::json!({"version":env!("CARGO_PKG_VERSION"),
@@ -966,6 +974,8 @@ mod tests {
         assert!(!app.ofdm);
         press(&ctx, &mut app, Key::B);
         assert!(app.beam && !app.playing && !app.ofdm);
+        press(&ctx, &mut app, Key::D);
+        assert!(app.beam_bits);
         press(&ctx, &mut app, Key::B);
         assert!(!app.beam);
         for (source, eight) in [(0, false), (1, false), (2, false), (0, true)] {

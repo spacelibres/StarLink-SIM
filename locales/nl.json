@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → Frame · ↑ ↓ Gebied · [ ] RE · Raster",
   "Future beam allocation candidates": "Mogelijke volgende bundeltoewijzingen",
   "Mint = candidate. Dim = outside test.": "Mint = kandidaat · donker = buiten test",
-  "Observed reference   = same   ≠ changed": "Referentie   = gelijk   ≠ gewijzigd"
+  "Observed reference   = same   ≠ changed": "Referentie   = gelijk   ≠ gewijzigd",
+  "Same reference": "Zelfde punt",
+  "Reference changed": "Gewijzigd punt",
+  "Beyond last frame": "Na laatste frame",
+  "No match": "Geen paar",
+  "Adjacent byte": "Volgende byte",
+  "Next candidate": "Volgende frame",
+  "No eligible slot": "Geen geldig slot",
+  "Result": "Uitkomst",
+  "Check complete groups before K.": "Alleen hele groepen vóór K.",
+  "Bytes come from later frames.": "Bytes uit latere frames.",
+  "Raw bits [D]": "Ruwe bits [D]",
+  "Value (byte)": "Waarde",
+  "Delay": "Δt"
 }

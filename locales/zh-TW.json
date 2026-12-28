@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → 幀 · ↑ ↓ 區域 · [ ] RE · 幀格圖",
   "Future beam allocation candidates": "未來波束分配候選",
   "Mint = candidate. Dim = outside test.": "薄荷綠為候選時隙，暗色組不參與核對",
-  "Observed reference   = same   ≠ changed": "後續實收參考點　= 相同　≠ 變化"
+  "Observed reference   = same   ≠ changed": "後續實收參考點　= 相同　≠ 變化",
+  "Same reference": "參考點相同",
+  "Reference changed": "參考點變化",
+  "Beyond last frame": "超出末幀",
+  "No match": "沒有配對幀",
+  "Adjacent byte": "波束候選值（相鄰位元組）",
+  "Next candidate": "下一候選幀",
+  "No eligible slot": "本幀沒有可核對的候選時隙",
+  "Result": "核對結果",
+  "Check complete groups before K.": "僅核對倒數 K 之前的完整四幀組。",
+  "Bytes come from later frames.": "表中數值來自後續幀，橫線表示沒有對應讀數。",
+  "Raw bits [D]": "原始位圖 [D]",
+  "Value (byte)": "實收值",
+  "Delay": "延時"
 }

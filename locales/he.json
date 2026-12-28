@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → מסגרת · ↑ ↓ אזור · [ ] RE · רשת",
   "Future beam allocation candidates": "אפשרויות להקצאת אלומה עתידית",
   "Mint = candidate. Dim = outside test.": "ירוק הוא מועמד וכהה מחוץ לבדיקה",
-  "Observed reference   = same   ≠ changed": "נקודת ייחוס   = זהה   ≠ שונה"
+  "Observed reference   = same   ≠ changed": "נקודת ייחוס   = זהה   ≠ שונה",
+  "Same reference": "אותה נקודה",
+  "Reference changed": "הנקודה השתנתה",
+  "Beyond last frame": "אחרי המסגרת",
+  "No match": "ללא התאמה",
+  "Adjacent byte": "הבית הבא",
+  "Next candidate": "המועמד הבא",
+  "No eligible slot": "אין חריץ מתאים",
+  "Result": "תוצאה",
+  "Check complete groups before K.": "רק קבוצות מלאות לפני K",
+  "Bytes come from later frames.": "הבתים מהמסגרות הבאות",
+  "Raw bits [D]": "סיביות [D]",
+  "Value (byte)": "ערך",
+  "Delay": "זמן"
 }

@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "Izq./der. trama   ·   Arriba/abajo zona   ·   [ ] recorrer RE",
   "Future beam allocation candidates": "Posibles asignaciones futuras de haz",
   "Mint = candidate. Dim = outside test.": "Verde indica opción · tenue sin prueba",
-  "Observed reference   = same   ≠ changed": "Referencia observada   = igual   ≠ cambió"
+  "Observed reference   = same   ≠ changed": "Referencia observada   = igual   ≠ cambió",
+  "Same reference": "Mismo punto",
+  "Reference changed": "Punto distinto",
+  "Beyond last frame": "Fuera del registro",
+  "No match": "Sin pareja",
+  "Adjacent byte": "Byte siguiente",
+  "Next candidate": "Trama prevista",
+  "No eligible slot": "Sin ranura válida",
+  "Result": "Cotejo",
+  "Check complete groups before K.": "Solo grupos completos antes de K.",
+  "Bytes come from later frames.": "Bytes de las tramas siguientes.",
+  "Raw bits [D]": "Bits [D]",
+  "Value (byte)": "Valor",
+  "Delay": "Espera"
 }

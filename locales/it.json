@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → Trama · ↑ ↓ Area · [ ] RE · Griglia",
   "Future beam allocation candidates": "Possibili assegnazioni future del fascio",
   "Mint = candidate. Dim = outside test.": "Verde = candidato · scuro = escluso",
-  "Observed reference   = same   ≠ changed": "Riferimento   = uguale   ≠ variato"
+  "Observed reference   = same   ≠ changed": "Riferimento   = uguale   ≠ variato",
+  "Same reference": "Stesso punto",
+  "Reference changed": "Punto cambiato",
+  "Beyond last frame": "Oltre la fine",
+  "No match": "Senza coppia",
+  "Adjacent byte": "Byte adiacente",
+  "Next candidate": "Prossimo frame",
+  "No eligible slot": "Nessuno slot valido",
+  "Result": "Esito",
+  "Check complete groups before K.": "Solo gruppi completi prima di K.",
+  "Bytes come from later frames.": "Byte dai frame successivi.",
+  "Raw bits [D]": "Bit grezzi [D]",
+  "Value (byte)": "Valore",
+  "Delay": "Δt"
 }

@@ -803,7 +803,50 @@ fn slot_audit(out: &mut String, c: &Capture) -> std::fmt::Result {
         }
         out.push_str("</tr>");
     }
-    out.push_str("</table></div></details>");
+    out.push_str("</table></div>");
+    out.push_str("<p>按帧展开，查看下一候选的时间和参考点。目标字节取自后续实收帧。 / Expand a frame for candidate times and reference checks. Target bytes come from later observations.</p>");
+    for (i, f) in c.atlas().enumerate() {
+        let name = title(c.profile, i);
+        let t = &f.ofdm.clock;
+        let Some(a) = t.after_ground.as_ref() else {
+            continue;
+        };
+        let rows = c.beam_candidates(f);
+        write!(
+            out,
+            "<details><summary>{name}　F {}　参考点后字节 / Adjacent byte　{} (0x{:02X})　候选 / Candidates　{}</summary>",
+            t.counter,
+            a.adjacent_byte,
+            a.adjacent_byte,
+            rows.len()
+        )?;
+        if rows.is_empty() {
+            out.push_str("<p>没有符合完整组条件的时隙 / No eligible slots in complete groups.</p>");
+        } else {
+            out.push_str("<div class='wrap'><table><tr><th>目标帧 / Target F</th><th>相隔帧数 / ΔF</th><th>预计延时 / ms</th><th>目标字节 / Byte</th><th>参考点 / Reference</th><th>核对 / Check</th></tr>");
+            for cand in rows {
+                use starlink_sim::ReferenceCheck::*;
+                let label = match cand.check {
+                    Same => "参考点相同 / Same",
+                    Changed => "参考点变化 / Changed",
+                    Outside => "超出末帧 / Beyond last frame",
+                    Unmatched => "无配对 / No match",
+                };
+                let point = cand
+                    .observed_reference_deg
+                    .map_or("—".into(), |[a, b]| format!("{a:.6}°, {b:.6}°"));
+                let byte = cand.observed_byte.map_or("—".into(), |v| v.to_string());
+                write!(
+                    out,
+                    "<tr><td>{}</td><td>+{}</td><td>{:.2}</td><td>{byte}</td><td>{point}</td><td>{label}</td></tr>",
+                    cand.counter, cand.delta, cand.delay_ms
+                )?;
+            }
+            out.push_str("</table></div>");
+        }
+        out.push_str("</details>");
+    }
+    out.push_str("</details>");
     Ok(())
 }
 

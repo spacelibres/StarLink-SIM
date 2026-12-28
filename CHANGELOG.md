@@ -1,5 +1,11 @@
 # 版本记录 · Changelog
 
+## 0.1.18
+
+按预计时间列出波束分配候选，显示相邻字节的十进制和十六进制值、参考网格、目标帧及后续实收值。按 D 查看原始位图。图册和 JSON 新增逐帧时间表。
+
+List candidate slots by delay, with decimal and hexadecimal byte values, reference grid, target counters and observed bytes. Press D for raw bits. Export the same schedule in the frame atlas and JSON.
+
 ## 0.1.17
 
 在单源和八视图回放中，点击广播详情的区域候选或按 B，展开未来波束分配候选。逐位显示原始值、候选帧号和参考向量比较。界面、图册及文档统一按字段、分组和校验结果描述。

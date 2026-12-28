@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → 프레임 · ↑ ↓ 영역 · [ ] RE · 프레임 격자",
   "Future beam allocation candidates": "향후 빔 할당 후보",
   "Mint = candidate. Dim = outside test.": "민트색은 후보, 어두운 그룹은 제외",
-  "Observed reference   = same   ≠ changed": "관측 기준점   = 동일   ≠ 변경"
+  "Observed reference   = same   ≠ changed": "관측 기준점   = 동일   ≠ 변경",
+  "Same reference": "기준점 동일",
+  "Reference changed": "기준점 변경",
+  "Beyond last frame": "마지막 프레임 이후",
+  "No match": "일치 없음",
+  "Adjacent byte": "인접 바이트",
+  "Next candidate": "다음 후보",
+  "No eligible slot": "유효 슬롯 없음",
+  "Result": "결과",
+  "Check complete groups before K.": "K 이전의 완전한 그룹만 확인합니다.",
+  "Bytes come from later frames.": "후속 프레임에서 읽은 값입니다.",
+  "Raw bits [D]": "원시 비트 [D]",
+  "Value (byte)": "관측값",
+  "Delay": "지연"
 }

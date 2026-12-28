@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → Кадр · ↑ ↓ Ділянка · [ ] RE · Сітка",
   "Future beam allocation candidates": "Можливі призначення променя",
   "Mint = candidate. Dim = outside test.": "Зелений = кандидат · темний = поза тестом",
-  "Observed reference   = same   ≠ changed": "Опорна точка   = та сама   ≠ зміна"
+  "Observed reference   = same   ≠ changed": "Опорна точка   = та сама   ≠ зміна",
+  "Same reference": "Та сама точка",
+  "Reference changed": "Точка змінилася",
+  "Beyond last frame": "За кінцем запису",
+  "No match": "Немає пари",
+  "Adjacent byte": "Суміжний байт",
+  "Next candidate": "Наступний кадр",
+  "No eligible slot": "Немає слотів",
+  "Result": "Оцінка",
+  "Check complete groups before K.": "Тільки повні групи до K.",
+  "Bytes come from later frames.": "Байти наступних кадрів.",
+  "Raw bits [D]": "Біти [D]",
+  "Value (byte)": "Байт",
+  "Delay": "Δt"
 }

@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → เฟรม · ↑ ↓ พื้นที่ · [ ] RE · ตารางเฟรม",
   "Future beam allocation candidates": "ตัวเลือกการจัดสรรลำคลื่นในอนาคต",
   "Mint = candidate. Dim = outside test.": "สีเขียวคือตัวเลือก สีเข้มอยู่นอกการทดสอบ",
-  "Observed reference   = same   ≠ changed": "จุดอ้างอิง   = เดิม   ≠ เปลี่ยน"
+  "Observed reference   = same   ≠ changed": "จุดอ้างอิง   = เดิม   ≠ เปลี่ยน",
+  "Same reference": "จุดเดิม",
+  "Reference changed": "จุดเปลี่ยน",
+  "Beyond last frame": "หลังเฟรมสุดท้าย",
+  "No match": "ไม่พบคู่",
+  "Adjacent byte": "ไบต์ถัดไป",
+  "Next candidate": "เฟรมถัดไป",
+  "No eligible slot": "ไม่มีสล็อตที่เข้าเกณฑ์",
+  "Result": "ผล",
+  "Check complete groups before K.": "ตรวจกลุ่มที่ครบก่อน K",
+  "Bytes come from later frames.": "ไบต์จากเฟรมถัดไป",
+  "Raw bits [D]": "บิตดิบ [D]",
+  "Value (byte)": "ค่า",
+  "Delay": "เวลา"
 }

@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "← → Khung · ↑ ↓ Vùng · [ ] RE · Lưới khung",
   "Future beam allocation candidates": "Phân bổ chùm tia dự kiến",
   "Mint = candidate. Dim = outside test.": "Xanh = ứng viên · tối = ngoài kiểm tra",
-  "Observed reference   = same   ≠ changed": "Điểm tham chiếu   = như cũ   ≠ đã đổi"
+  "Observed reference   = same   ≠ changed": "Điểm tham chiếu   = như cũ   ≠ đã đổi",
+  "Same reference": "Cùng điểm",
+  "Reference changed": "Đổi điểm",
+  "Beyond last frame": "Sau khung cuối",
+  "No match": "Không khớp",
+  "Adjacent byte": "Byte liền kề",
+  "Next candidate": "Khung kế tiếp",
+  "No eligible slot": "Không có khe phù hợp",
+  "Result": "Kết quả",
+  "Check complete groups before K.": "Chỉ xét nhóm đầy đủ trước K.",
+  "Bytes come from later frames.": "Byte từ các khung sau.",
+  "Raw bits [D]": "Bit gốc [D]",
+  "Value (byte)": "Giá trị",
+  "Delay": "Trễ"
 }

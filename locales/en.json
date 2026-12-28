@@ -241,5 +241,18 @@
   "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid": "Left/right: frame   ·   Up/down: region   ·   [ ] step RE   ·   Click grid",
   "Future beam allocation candidates": "Future beam allocation candidates",
   "Mint = candidate. Dim = outside test.": "Mint = candidate. Dim = outside test.",
-  "Observed reference   = same   ≠ changed": "Observed reference   = same   ≠ changed"
+  "Observed reference   = same   ≠ changed": "Observed reference   = same   ≠ changed",
+  "Same reference": "Same reference",
+  "Reference changed": "Reference changed",
+  "Beyond last frame": "Beyond last frame",
+  "No match": "No match",
+  "Adjacent byte": "Candidate byte",
+  "Next candidate": "Next candidate",
+  "No eligible slot": "No eligible slot",
+  "Result": "Result",
+  "Check complete groups before K.": "Check complete groups before K.",
+  "Bytes come from later frames.": "Bytes come from later frames.",
+  "Raw bits [D]": "Raw bits [D]",
+  "Value (byte)": "Value",
+  "Delay": "Delay"
 }
