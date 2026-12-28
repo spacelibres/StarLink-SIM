@@ -1,0 +1,6 @@
+/target/
+/formal/.lake/
+/data/*.bin
+/dist/
+/data/*.npy
+/data/*.json

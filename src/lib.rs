@@ -1,0 +1,330 @@
+use anyhow::{Context, Result, ensure};
+use leosop::{
+    core::coordinates::ecef_to_geodetic,
+    receiver::{self, frontend, legacy, pss},
+};
+use rustfft::{FftPlanner, num_complex::Complex64 as C};
+use sha2::{Digest, Sha256};
+use std::{fs, path::Path};
+pub const N: usize = 2048;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Profile {
+    Ut,
+    Legacy,
+}
+
+impl Profile {
+    pub fn spec(self) -> (&'static str, &'static str, usize, f64) {
+        match self {
+            Self::Ut => (
+                "Starlink_Downlink_IQ_250MSps.bin",
+                "c69e82022d45173cdcaf1a5fdc8a2b864e2d61e85ae819af54b16002044adae3",
+                50000000,
+                250.,
+            ),
+            Self::Legacy => (
+                "Starlink_Downlink_IQ.npy",
+                "a218fc9d307b7c0f3acb8263529ab5a690618119604adbcc4847ea87e6272abf",
+                92161568,
+                480.,
+            ),
+        }
+    }
+}
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+pub struct Frame {
+    pub time_ms: f64,
+    pub id: u16,
+    pub gps: String,
+    pub xyz: [f64; 3],
+    pub velocity: [f32; 3],
+    pub geo: [f64; 3],
+    pub ground: Option<[f64; 2]>,
+    pub cw: u32,
+    pub points: Vec<[f32; 2]>,
+    pub cfo_hz: f64,
+}
+pub struct Capture {
+    pub profile: Profile,
+    pub frames: Vec<Frame>,
+    pub spectra: Vec<Vec<f32>>,
+    pub power: Vec<f32>,
+    pub duration_ms: f64,
+    pub rejected: Vec<(usize, String)>,
+}
+pub fn db(power: f64) -> f32 {
+    (10. * power.max(1e-20).log10()) as f32
+}
+
+// Rectangular, two-sided complex FFT. Parseval: sum of bin powers = mean |x|².
+pub fn analyze(iq: &[C], full_scale: f64) -> (Vec<Vec<f32>>, Vec<f32>) {
+    let fft = FftPlanner::new().plan_fft_forward(N);
+    let mut spectra = vec![];
+    let mut power = vec![];
+    for block in iq.chunks_exact(N) {
+        let mut samples = block.to_vec();
+        fft.process(&mut samples);
+        samples.rotate_left(N / 2);
+        let norm = (N as f64 * full_scale).powi(2);
+        let mut total = 0.;
+        let bins = samples
+            .iter()
+            .map(|s| {
+                let p = s.norm_sqr() / norm;
+                total += p;
+                db(p)
+            })
+            .collect();
+        power.push(db(total));
+        spectra.push(bins);
+    }
+    (spectra, power)
+}
+// Different message lengths place the ground vector at different offsets.
+// Only report a unique candidate on the WGS84 surface.
+fn beam(h: &frontend::H1Result, q: u32, dir: usize) -> Result<Option<[f64; 2]>> {
+    use leosop::code5::{parse_message, pn15::descramble_frozen_word};
+    let mut bytes = Vec::new();
+    for i in 0..q.min(3) as usize {
+        let word = frontend::decode_mcs5_word(&h.normalized, 228 + 2048 * i)?;
+        bytes.extend(descramble_frozen_word(&word[..1024]));
+    }
+    let mut candidates = vec![];
+    for len in [135, 156, 163] {
+        let Some(msg) = bytes.get(dir..dir + len) else {
+            continue;
+        };
+        let Some([x, y, z]) = parse_message(msg)?.ground_ecef_m else {
+            continue;
+        };
+        if !(6350000.0..6390000.0).contains(&x.hypot(y).hypot(z)) {
+            continue;
+        }
+        let (lat, lon, height) = ecef_to_geodetic(x, y, z);
+        if height.abs() < 100.0 {
+            candidates.push([lat, lon])
+        }
+    }
+    Ok(if candidates.len() == 1 {
+        candidates.pop()
+    } else {
+        None
+    })
+}
+
+fn frame(
+    iq: &[C],
+    ut: bool,
+    epoch: f64,
+    scale: f64,
+    cfo: f64,
+    state: receiver::ReceivedIq,
+) -> Result<Frame> {
+    let m = state.message;
+    ensure!(
+        state.slots == 301 && m.gps_nano < 1_000_000_000 && state.q > 0,
+        "incomplete frame"
+    );
+    let h =
+        frontend::decode_h1_with_ratio(iq, epoch, scale, cfo, if ut { 250. / 480. } else { 1. })?;
+    ensure!(h.words == state.h1_words, "header mismatch");
+    let points = h.normalized[228..484]
+        .iter()
+        .map(|z| [z.re as f32, z.im as f32])
+        .collect::<Vec<_>>();
+    ensure!(
+        points.iter().flatten().all(|v| v.is_finite()),
+        "invalid I/Q"
+    );
+    Ok(Frame {
+        time_ms: epoch / 480000.,
+        id: m.satellite_id,
+        gps: format!("{}.{:09}", m.gps_second, m.gps_nano),
+        xyz: m.ecef_m,
+        velocity: m.velocity_mps,
+        geo: [state.lat_deg, state.lon_deg, state.alt_m / 1000.],
+        ground: beam(&h, state.q, state.directory_len)?,
+        cw: state.q,
+        points,
+        cfo_hz: cfo,
+    })
+}
+
+fn ut_frame(iq: &[C], slot: usize) -> Result<Frame> {
+    let center = 240000. + slot as f64 * 640001.6;
+    let coarse = -171096.296875;
+    let (peak, score) =
+        pss::acquire_pss_250(iq, center - 100., center + 100., 1., coarse).context("no PSS")?;
+    ensure!(score >= 0.34, "weak PSS");
+    let (epoch, score) =
+        pss::acquire_pss_250(iq, peak - 1., peak + 1., 0.0625, coarse).context("no fine PSS")?;
+    ensure!(score >= 0.55, "weak refined PSS");
+    let (scale, cfo, _) = frontend::refine_anchors(iq, epoch, 1., coarse)?;
+    ensure!(
+        (0.999..1.001).contains(&scale) && cfo.is_finite(),
+        "pilot fit"
+    );
+    let state = receiver::receive_iq(iq, epoch, scale, cfo)?;
+    frame(iq, true, epoch, scale, cfo, state)
+}
+pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
+    let (name, hash, size, rate) = profile.spec();
+    let path = root.join(name);
+    ensure!(
+        path.metadata()?.len() == size as u64,
+        "invalid length {name}"
+    );
+    let mut digest = Sha256::new();
+    std::io::copy(&mut fs::File::open(&path)?, &mut digest)?;
+    ensure!(
+        format!("{:x}", digest.finalize()) == hash,
+        "SHA-256 mismatch {name}"
+    );
+    let cache = root.join(format!("{name}.v1.json"));
+    let mut frames = vec![];
+    let mut rejected = vec![];
+    let expected = match profile {
+        Profile::Ut => "a1f23bcfcdb1aa0c89ecd8256fcdad7738ef1cbdd7e9e5a504fe7ff1ce617e99",
+        Profile::Legacy => "f2e80592c07dcd9252ae8bfe6b28a7b80cab6db1651ae2df9ed178f5203882e3",
+    };
+    let saved = fs::read(&cache).unwrap_or_default();
+    let fresh = rebuild || format!("{:x}", Sha256::digest(&saved)) != expected;
+    if !fresh {
+        let (source, states, failures): (String, Vec<Frame>, Vec<(usize, String)>) =
+            serde_json::from_slice(&saved)?;
+        ensure!(source == hash, "stale frame index");
+        frames = states;
+        rejected = failures;
+    }
+    let (iq, reference) = match profile {
+        Profile::Ut => {
+            let iq = pss::read_ci16(&path, size / 4)?;
+            if fresh {
+                for i in 0..37 {
+                    match ut_frame(&iq, i) {
+                        Ok(f) => frames.push(f),
+                        Err(e) => rejected.push((i, e.to_string())),
+                    }
+                }
+            }
+            (iq, 32768.)
+        }
+        Profile::Legacy => {
+            let iq = legacy::read_npy_complex64(&path, size / 8)?;
+            if fresh {
+                let report = legacy::track_legacy_adaptive(&iq, 639992., 45170.388, 17)?;
+                for f in report.frames {
+                    frames.push(frame(&iq, false, f.epoch_480, 1., f.cfo_hz, f.state)?);
+                }
+                for reason in report.failures {
+                    rejected.push((frames.len(), reason))
+                }
+                // No ADC calibration. Reference is one unit of complex amplitude.
+            }
+            (iq, 1.)
+        }
+    };
+    ensure!(!frames.is_empty(), "no verified states");
+    ensure!(
+        frames.iter().all(|f| f.points.len() == 256
+            && f.time_ms >= 0.
+            && f.time_ms < iq.len() as f64 / (rate * 1000.)
+            && f.id == if profile == Profile::Ut { 31848 } else { 2472 })
+            && frames.windows(2).all(|w| w[0].time_ms < w[1].time_ms),
+        "invalid frame index"
+    );
+    if rebuild {
+        fs::write(cache, serde_json::to_vec(&(hash, &frames, &rejected))?)?;
+    }
+    let (spectra, power) = analyze(&iq, reference);
+    let duration_ms = iq.len() as f64 / (rate * 1000.);
+    Ok(Capture {
+        profile,
+        frames,
+        spectra,
+        power,
+        duration_ms,
+        rejected,
+    })
+}
+impl Capture {
+    pub fn index(&self, ms: f64) -> usize {
+        ((ms * self.profile.spec().3 * 1000. / N as f64) as usize).min(self.power.len() - 1)
+    }
+    pub fn at(&self, ms: f64) -> usize {
+        self.frames.partition_point(|f| f.time_ms <= ms)
+    }
+    pub fn peak(&self, i: usize, windows: usize) -> Vec<f32> {
+        let mut peak = self.spectra[i].clone();
+        for s in &self.spectra[(i + 1).saturating_sub(windows.max(1))..i] {
+            for (a, b) in peak.iter_mut().zip(s) {
+                *a = a.max(*b)
+            }
+        }
+        peak
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn complex_tone() {
+        let buf = (0..N)
+            .map(|n| C::from_polar(16384., -std::f64::consts::TAU * 17. * n as f64 / N as f64))
+            .collect::<Vec<_>>();
+        let (bins, p) = analyze(&buf, 32768.);
+        assert!((p[0] + 6.0206).abs() < 1e-5);
+        assert_eq!(p[0], bins[0][N / 2 - 17]);
+    }
+    #[test]
+    fn parseval() {
+        let buf = (0..N)
+            .map(|n| C::new((n as f64).sin(), (n as f64 * 0.7).cos()))
+            .collect::<Vec<_>>();
+        let mean = buf.iter().map(|x| x.norm_sqr()).sum::<f64>() / N as f64;
+        let (bins, p) = analyze(&buf, 1.);
+        let sum = bins[0]
+            .iter()
+            .map(|d| 10f64.powf(*d as f64 / 10.))
+            .sum::<f64>();
+        assert!((sum - mean).abs() < 1e-6 && (db(mean) - p[0]).abs() < 1e-6);
+    }
+    #[test]
+    #[ignore = "requires both SHA-pinned captures"]
+    fn captures() {
+        for (kind, n, t, lat, lon) in [
+            (
+                Profile::Ut,
+                9,
+                "1421546979.258466222",
+                30.281491,
+                -97.623993,
+            ),
+            (
+                Profile::Legacy,
+                17,
+                "1347023225.778764909",
+                50.292173,
+                35.857573,
+            ),
+        ] {
+            let c = load(Path::new("data"), kind, false).unwrap();
+            assert_eq!(c.frames.len(), n);
+            assert_eq!(c.frames[0].gps, t);
+            assert_eq!(c.at(0.), 0);
+            assert_eq!(c.at(c.duration_ms), n);
+            assert!(c.frames.iter().all(|f| {
+                f.ground
+                    .is_some_and(|[x, y]| (x - lat).abs() < 1e-5 && (y - lon).abs() < 1e-5)
+            }));
+            assert!(c.peak(5, 3).iter().zip(&c.spectra[5]).all(|(p, v)| p >= v));
+        }
+    }
+    #[test]
+    fn archive() {
+        let frames = receiver::receive_all_real_frames().unwrap();
+        assert_eq!(frames.len(), 31);
+        assert_eq!(frames.iter().map(|f| f.q).sum::<u32>(), 110);
+    }
+}
