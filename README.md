@@ -1,8 +1,10 @@
-# spacelibre · Starlink Sim 0.1.4
+# spacelibre · Starlink Sim 0.1.5
 
 Rust 桌面回放工具。Windows 本地包中双击 `starlink-sim.exe`。保留同目录的 `data`。不连接 SDR，不需要联网，不发送数据。
 
-**两份录波齐全时默认打开八路复用。** 奇数通道读取 250 MS/s，偶数通道读取 480 MS/s，各自相隔四分之一段录波。功率、频谱、星座和时间来自样点。两台接收机不共时，不能用这八个窗口统计同时在视卫星。底部 H2 数量按原始录波去重。详见 [OFDM 核验与限制](docs/OFDM.md)。
+**双击启动默认打开逐帧图，按 G 返回监测台。** 两份宽带录波齐全时，默认选中 480 MS/s 的 L02。用 M 换文件，左右键切帧，上下键选区域。点击帧格查看实测 I/Q，方括号键逐个资源移动，Z 放大，D 切换幅度，空格逐帧展示。查看 [逐区解释与论文核对](docs/FRAME-GRID.md)。
+
+**八路复用**　 奇数通道读取 250 MS/s，偶数通道读取 480 MS/s，各自相隔四分之一段录波。功率、频谱、星座和时间来自样点。两台接收机不共时，不能用这八个窗口统计同时在视卫星。底部 H2 数量按原始录波去重。详见 [OFDM 核验与限制](docs/OFDM.md)。
 
 | 操作 | 功能 |
 | --- | --- |
@@ -19,9 +21,9 @@ Rust 桌面回放工具。Windows 本地包中双击 `starlink-sim.exe`。保留
 | L 或顶部语言 | 简体中文、English、Español |
 | F11 / Esc | 切换或退出全屏 |
 
-**English** — Eight views repeat two unsynchronized sources. M cycles through replay, video simulation and individual IQ files. O switches state and OFDM. Click a resource row to pause and inspect it. Space resumes, L changes language. Only video simulation has synthetic power and counters.
+**English** — G switches the grid and monitor. On the grid, M switches captures, arrows select frames and regions, D shows magnitude and Z zooms. Eight views repeat two unsynchronized sources. M cycles through replay, video simulation and individual IQ files. O switches state and OFDM. Click a resource row to pause and inspect it. Space resumes, L changes language. Only video simulation has synthetic power and counters.
 
-**Español** — Ocho vistas reutilizan dos fuentes sin sincronía. M alterna entre vistas, simulación de vídeo e IQ individual. O cambia entre estado y OFDM. Seleccione una fila para pausar e inspeccionar la asignación. Espacio reanuda y L cambia el idioma. Solo la simulación usa potencia y contadores sintéticos.
+**Español** — G cambia entre mapa y monitor. M cambia la captura, las flechas eligen trama y zona, D muestra amplitud y Z amplía. Ocho vistas reutilizan dos fuentes sin sincronía. M alterna entre vistas, simulación de vídeo e IQ individual. O cambia entre estado y OFDM. Seleccione una fila para pausar e inspeccionar la asignación. Espacio reanuda y L cambia el idioma. Solo la simulación usa potencia y contadores sintéticos.
 
 ## 构建与复现
 
@@ -30,6 +32,8 @@ Rust 桌面回放工具。Windows 本地包中双击 `starlink-sim.exe`。保留
 ```sh
 cargo build --locked --release
 cargo run --locked --release -- --data data
+cargo run --locked --release -- --data data --grid --source 480 --frame 3 --region 5
+cargo run --locked --release -- --data data --atlas frames.html
 cargo run --locked --release -- --data data --source 250 --time 28.6 --paused --lang en
 cargo run --locked --release -- --data data --rebuild --report iq-report.json
 ```

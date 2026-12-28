@@ -123,7 +123,7 @@ pub struct Allocation {
     pub systematic_bits: usize,
     pub checks: Vec<Check>,
     pub points: Vec<[f32; 2]>,
-    pub nearest_rms: f64,
+    pub nearest_rms: Option<f64>,
 }
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Check {
@@ -394,9 +394,10 @@ pub fn decode(
     );
     let h2_start = 228 + h.header.quantity as usize * 2048;
     let h2_end = h2_start + 114 * words.len();
-    let resources = h.normalized.len();
+    let resources = 300 * STRIDE;
+    let observed = h.normalized.len();
     ensure!(
-        resources == 300 * STRIDE && gain.len() == STRIDE,
+        observed <= resources && observed >= h2_end && gain.len() == STRIDE,
         "unexpected OFDM grid"
     );
     let mut start = h2_end;
@@ -413,7 +414,7 @@ pub fn decode(
         ensure!(stop <= resources, "H2 outside OFDM grid");
         let b = f.n.div_ceil(width);
         let (modulation, a) = alphabet(mcs, b);
-        let mut x = (start..stop)
+        let mut x = (start..stop.min(observed))
             .map(|k| h.normalized[k] / gain[k % STRIDE])
             .collect::<Vec<_>>();
         ensure!(x.iter().all(|v| v.is_finite()), "nonfinite resource");
@@ -457,13 +458,14 @@ pub fn decode(
                 check.first_attempt = Some(Box::new(first));
             }
         }
-        let nearest_rms = (x
-            .iter()
-            .map(|&y| (y - nearest(y, &a)).norm_sqr())
-            .sum::<f64>()
-            / x.len() as f64)
-            .sqrt();
-        let points = (0..256)
+        let nearest_rms = (!x.is_empty()).then(|| {
+            (x.iter()
+                .map(|&y| (y - nearest(y, &a)).norm_sqr())
+                .sum::<f64>()
+                / x.len() as f64)
+                .sqrt()
+        });
+        let points = (0..x.len().min(256))
             .map(|i| {
                 let z = x[i * x.len() / 256];
                 [z.re as f32, z.im as f32]
@@ -493,7 +495,7 @@ pub fn decode(
             .sum::<f64>()
             / (hi - lo) as f64
     };
-    let tail_db_re_h1 = if start < resources {
+    let tail_db_re_h1 = if start < resources && observed == resources {
         let ratio = mean(start, resources) / mean(228, h2_start);
         ensure!(ratio.is_finite() && ratio > 0., "invalid residual power");
         Some(10. * ratio.log10())

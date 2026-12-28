@@ -88,4 +88,24 @@ theorem group_power {ι : Type} [Fintype ι] (bin : ι → Fin 256) (p : ι → 
   rw [Finset.sum_comm]
   simp
 
+
+-- Flattening is injective on valid non-pilot ordinals.
+theorem grid_injective (s t q r : ℕ) (hq : q < 1004) (hr : r < 1004)
+    (h : 1004 * s + q = 1004 * t + r) : s = t ∧ q = r := by
+  have eq : s = t := by
+    rcases lt_trichotomy s t with hlt | heq | hgt
+    · have hst : s + 1 ≤ t := hlt
+      linarith
+    · exact heq
+    · have hts : t + 1 ≤ s := hgt
+      linarith
+  exact ⟨eq, by rw [eq] at h; exact Nat.add_left_cancel h⟩
+
+theorem grid_count : (300 : ℕ) * (1024 - 16 - 4) = 301200 := by norm_num
+
+-- Equation 17: subtracting a constant reference score preserves comparisons.
+theorem prefix_comparison (a b baseline : ℝ) :
+    a ≤ b ↔ a - baseline ≤ b - baseline := by
+  constructor <;> intro h <;> linarith
+
 end Downlink

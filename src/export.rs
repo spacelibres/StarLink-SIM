@@ -1,0 +1,275 @@
+//! Self-contained, script-free frame atlas. Data comes only from the IQ grids.
+use crate::atlas::{color, coords, fmt, title};
+use anyhow::Result;
+use starlink_sim::{
+    Capture, Frame,
+    grid::{self, Cell, Kind},
+};
+use std::{fmt::Write, fs::File, io::Write as _, path::Path};
+
+const CSS: &str = r#"
+*{box-sizing:border-box}
+html{background:#10192b;color:#f1f5f9;font:16px/1.5 Arial,"Microsoft YaHei",sans-serif}
+body{max-width:1480px;margin:auto;padding:24px}
+nav,header,.caption{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header svg{height:48px;width:48px;margin-right:10px}
+a{color:#89f5d9;text-decoration:none} a:hover,a:focus{color:white;background:#365375}
+nav a,.top{padding:6px 10px;background:#23324b;border-radius:4px}
+article{margin:24px 0 56px;border-top:1px solid #465d75;padding-top:16px;scroll-margin:8px;}
+h1,h2{font-size:24px;margin:0 16px 0 0}
+h2{color:#89f5d9}
+p{color:#bdcfe3;margin:12px 0}
+strong{color:#ffdc88}
+code,.mono,td{font:15px/1.45 Consolas,monospace;font-variant-numeric:tabular-nums}
+.map{display:block;width:100%;background:#162439}
+text{fill:#dce6f5;font:15px Consolas,monospace}
+.legend{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+.dot{display:inline-block;width:13px;height:13px;margin-right:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:12px 0 20px}
+.card{background:#1c2b42;text-align:center;padding:8px}
+.card svg{width:100%;display:block;margin:6px 0}
+small{color:#bdcfe3}
+.wrap{overflow:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;border-bottom:1px solid #344a62;padding:6px;white-space:nowrap}
+th{font-weight:400;color:#b5c5da}
+td:last-child{white-space:normal;font:15px/1.4 Arial,"Microsoft YaHei",sans-serif}
+tr:target,.card:target{background:#365375}
+@media screen{body:has(article:target,article :target) article:not(:target):not(:has(:target)){display:none}}
+@media screen and (min-width:1220px){.cards{grid-template-columns:repeat(var(--n),minmax(0,1fr))}.card{font-size:14px;padding:5px}.card small{font-size:12px}}
+@media print{html{print-color-adjust:exact}article{break-before:page;content-visibility:visible;margin:0}.top{display:none}.cards{grid-template-columns:repeat(5,1fr)}table,td,td:last-child{font-size:11px}body{padding:0}}
+"#;
+fn hex(k: Kind) -> String {
+    let c = color(k);
+    format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())
+}
+fn page(s: &mut String, f: &Frame, name: &str, rate: f64) -> std::fmt::Result {
+    let p = &f.ofdm;
+    let g = &f.grid;
+    write!(
+        s,
+        r##"<article id="{name}"><div class="caption"><h2>{name}　{rate} MS/s</h2><code>GPS {}　 PSS {:.7} ms　 F {}　 ID {}　 {} / 301200 RE</code><a href="#intro" class="top">返回索引 ↑</a></div>"##,
+        f.gps, f.time_ms, p.clock.counter, f.id, g.observed
+    )?;
+    if f.time_ms < 0. {
+        s.push_str("<strong>PSS 开头缺样，起点为外推值。SSS 和帧体完整。</strong>")
+    }
+    if g.observed < grid::SIZE {
+        s.push_str(
+            "<strong>末帧截断。仅计完整 OFDM 时隙，灰区坐标来自头部预测，未补写数据。</strong>",
+        )
+    }
+    write!(
+        s,
+        r#"<p><code>H1　{}　　 H2　{}</code>　 两头部 CRC8 通过</p>"#,
+        p.h1.join(" "),
+        p.h2.join(" ")
+    )?;
+    s.push_str(r##"<svg class="map" viewBox="0 0 1264 302" role="img" aria-label="时隙 2 至 301，载波负 512 至正 511"><g transform="translate(52 12) scale(4 .25)" shape-rendering="crispEdges">"##);
+    // One vertical strip per slot, preserving the two pilot bands and DC.
+    for slot in 2..=301 {
+        let mut start = 0;
+        let key = |row: i32| match grid::cell(slot, 511 - row) {
+            Cell::Null => -1,
+            Cell::Pilot => -2,
+            Cell::Data(i) if i >= g.observed => -3,
+            Cell::Data(i) => g.region(i) as i32,
+        };
+        while start < 1024 {
+            let k = key(start);
+            let mut end = start + 1;
+            while end < 1024 && key(end) == k {
+                end += 1
+            }
+            let fill = match k {
+                -1 => "#ffffff".to_owned(),
+                -2 => "#080f20".to_owned(),
+                -3 => "#323c4c".to_owned(),
+                _ => hex(g.regions[k as usize].kind),
+            };
+            write!(
+                s,
+                "<path fill='{fill}' d='M{} {start}h1V{end}h-1Z'/>",
+                slot - 2
+            )?;
+            start = end;
+        }
+    }
+    s.push_str("</g><text x='5' y='24'>+511</text><text x='27' y='145'>0</text><text x='5' y='267'>-512</text>");
+    for j in 0..=10 {
+        let slot = (j * 30 + 2).min(301);
+        write!(
+            s,
+            "<text x='{}' y='291' text-anchor='middle'>{slot}</text>",
+            54 + (slot - 2) * 4
+        )?;
+    }
+    let mut occupied: Vec<(f32, f32)> = vec![];
+    for (i, r) in g.regions.iter().enumerate() {
+        if r.observed == 0 {
+            continue;
+        }
+        let index = r.start + r.observed / 2;
+        let pos = grid::coord(index);
+        let x = 54 + (pos.s - 2) * 4;
+        let origin = (12. + (511 - pos.k) as f32 / 4.).clamp(24., 255.);
+        let y = crate::atlas::marker(&mut occupied, x as f32, origin, 12., 256.);
+        if y != origin {
+            write!(s, "<path d='M{x} {origin}V{y}' stroke='#142237'/>")?;
+        }
+        let n = i + 1;
+        write!(
+            s,
+            "<a href='#row-{name}-{n}'><circle cx='{x}' cy='{y}' r='11' fill='#12233b' stroke='white'/><text x='{x}' y='{}' text-anchor='middle'>{n}</text></a>",
+            y + 5.
+        )?;
+    }
+    write!(
+        s,
+        "</svg><div class='cards' style='--n:{}'>",
+        g.regions.len()
+    )?;
+    for (i, r) in g.regions.iter().enumerate() {
+        let n = i + 1;
+        write!(
+            s,
+            "<a class='card' id='plot-{name}-{n}' href='#row-{name}-{n}' style='border-top:4px solid {}'>{n}　{}　{}<svg viewBox='0 0 200 200'><path stroke='#46617e' d='M0 100h200M100 0v200'/><path stroke='#89f5d9' stroke-linecap='round' stroke-width='1.9' fill='none' d='",
+            hex(r.kind),
+            r.label(p),
+            fmt(f, r)
+        )?;
+        for &[a, b] in r.samples(&g.iq) {
+            write!(s, "M{:.1} {:.1}h.01", 100. + a * 54., 100. - b * 54.)?;
+        }
+        write!(
+            s,
+            "'/></svg><small>n {}　/　N {}</small></a>",
+            r.observed.min(4000),
+            r.stop - r.start
+        )?;
+    }
+    s.push_str("</div><div class='wrap'><table><tr><th>区</th><th>类型</th><th>首点 (s,q,k)</th><th>末点 (s,q,k)</th><th>实测 / 预测</th><th>校验</th><th>解释与限制</th></tr>");
+    for (i, r) in g.regions.iter().enumerate() {
+        let n = i + 1;
+        let (checks, meaning) = match r.kind {
+            Kind::H1 => (
+                "CRC8".into(),
+                format!(
+                    "第一头部，声明 {} 个 MCS 5 码字。H2 从 RE {} 开始。",
+                    f.cw, p.h2_start
+                ),
+            ),
+            Kind::Control => (
+                "CRC24".into(),
+                format!(
+                    "首条广播记录含时间与状态，目录 CRC24 通过。时钟锚点 {} s，修正 {} 个 540 MHz 刻度。",
+                    p.clock.anchor_gps_s, p.clock.correction_ticks_540mhz
+                ),
+            ),
+            Kind::H2 => (
+                "CRC8".into(),
+                format!(
+                    "第二头部，按 20 位模型读出 {} 段分配。第 8 个索引位含义未定。",
+                    p.allocations.len()
+                ),
+            ),
+            Kind::Allocation(j) => {
+                let a = &p.allocations[j];
+                let scope = match a.mcs {
+                    28 | 37 => "论文仅验证核心码。",
+                    68 => "论文中编码未决。",
+                    57.. => "扩展模型。",
+                    _ => "业务含义未确认。",
+                };
+                (
+                    if a.checks.is_empty() {
+                        "未采到".into()
+                    } else {
+                        format!("{}/{} FEC", a.passed(), a.checks.len())
+                    },
+                    format!(
+                        "{}，{} × {} RE，K/N {}/{}。{}",
+                        a.modulation,
+                        a.words,
+                        a.resources_per_word,
+                        a.systematic_bits,
+                        a.coded_bits,
+                        scope
+                    ),
+                )
+            }
+            Kind::Suffix => {
+                let msg = if let Some(v) = g.signal_ends {
+                    format!(
+                        "固定参考候选。式 17 三尺度起点 {}、{}、{}，预测减中间估计为 {:+} RE。",
+                        v[0],
+                        v[1],
+                        v[2],
+                        g.descriptor_end as i64 - v[1] as i64
+                    )
+                } else if let Some(t) = &g.periodic {
+                    format!(
+                        "周期 60，留出分数 {:.3}，粗起点 {}，相位细化至 {}。",
+                        t.held_score, t.coarse, t.refined
+                    )
+                } else {
+                    "尾段没有完整观测。".into()
+                };
+                (format!("RE {}", g.descriptor_end), msg)
+            }
+        };
+        write!(
+            s,
+            "<tr id='row-{name}-{n}'><td><a href='#plot-{name}-{n}'>{n}</a></td><td><span class='dot' style='background:{}'></span>{}</td><td>{}</td><td>{}</td><td>{}/{}</td><td>{checks}</td><td>{meaning}</td></tr>",
+            hex(r.kind),
+            r.label(p),
+            coords(r.first),
+            coords(r.last),
+            r.observed,
+            r.stop - r.start
+        )?;
+    }
+    s.push_str("</table></div></article>");
+    Ok(())
+}
+pub fn export(path: &Path, cs: &[Capture]) -> Result<()> {
+    anyhow::ensure!(!cs.is_empty(), "missing source data");
+    let mut out = String::from(
+        "<!doctype html><html lang='zh-CN'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>spacelibre · OFDM 逐帧图册</title><style>",
+    );
+    out.push_str(CSS);
+    out.push_str("</style><body><header id='intro'>");
+    out.push_str(
+        &include_str!("../assets/icon-primary.svg")
+            .split_once("<svg")
+            .map(|(_, tail)| format!("<svg{tail}"))
+            .unwrap()
+            .replace("#002044", "#CE43EF")
+            .replace("#007bff", "#12D6B0"),
+    );
+    write!(
+        out,
+        "<h1>OFDM 逐帧图册</h1><code>v{}</code></header>",
+        env!("CARGO_PKG_VERSION")
+    )?;
+    out.push_str("<p>按文件采样时间排列。L 与 U 是文件内编号。按帧头与分配模式，L00–06 对应论文 R00–06，L07 对应 R16，L08–14 对应 R07–13，L15 对应 R17，L16–17 对应 R14–15。相同布局不能单独证明帧身份。横轴为时隙 s，纵轴为子载波 k。黑色为导频，白色为中心空载波，灰色为未采到的资源。q 只数非导频载波。图中数字、星座与表格逐区对应。</p><p>每帧仅用 H1 的 228 个资源统一归一化。I 水平向右，Q 竖直向上。N 是预测资源数，n 是星座抽取点数。FEC 给出通过数与实际检查数，未采到的码字不参与检查。零综合征不能确认业务语义。<a href='https://arxiv.org/html/2610.29387v2#A1'>Liu 等，附录 A</a></p>");
+    for c in cs.iter().rev() {
+        write!(
+            out,
+            "<p>{} MS/s　<code>{}</code></p><nav>",
+            c.profile.spec().3,
+            c.profile.spec().0
+        )?;
+        for (j, _) in c.atlas().enumerate() {
+            let name = title(c.profile, j);
+            write!(out, "<a href='#{name}'>{name}</a>")?;
+        }
+        out.push_str("</nav>");
+    }
+    for c in cs.iter().rev() {
+        for (i, f) in c.atlas().enumerate() {
+            page(&mut out, f, &title(c.profile, i), c.profile.spec().3)?;
+        }
+    }
+    out.push_str("</body></html>");
+    File::create_new(path)?.write_all(out.as_bytes())?;
+    Ok(())
+}

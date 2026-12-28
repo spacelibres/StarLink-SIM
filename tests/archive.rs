@@ -103,3 +103,90 @@ fn archived_observations() {
     }
     assert_eq!((matched, modes.len(), hashes, retries), (26, 19, 10, 1));
 }
+
+#[test]
+#[ignore = "requires pinned IQ files"]
+fn liu_atlas() {
+    use starlink_sim::grid::{Kind, SIZE, coord};
+    let mut regions = 0;
+    let mut measured = 0;
+    let mut deltas = [vec![], vec![], vec![]];
+    let records = include_str!("e174.jsonl")
+        .lines()
+        .map(|s| serde_json::from_str::<Value>(s).unwrap())
+        .collect::<Vec<_>>();
+    for source in [Profile::Ut, Profile::Legacy] {
+        let c = load(Path::new("data"), source, false).unwrap();
+        for (i, f) in c.atlas().enumerate() {
+            let e = records.iter().find(|e| e["gps"] == f.gps).unwrap();
+            assert_eq!(e["h1"], json!(f.ofdm.h1));
+            assert_eq!(e["h2"], json!(f.ofdm.h2));
+            assert_eq!(e["start"], f.ofdm.h2_start);
+            let g = &f.grid;
+            assert_eq!(g.iq.len(), g.observed);
+            let mut next = 0;
+            for r in &g.regions {
+                assert_eq!(r.start, next);
+                assert_eq!(r.first, coord(next));
+                next = r.stop;
+                assert_eq!(r.last, coord(next - 1));
+                assert_eq!(r.samples(&g.iq).count(), r.observed.min(4000));
+                measured += r.observed;
+                regions += 1;
+            }
+            assert_eq!(next, SIZE);
+            if source == Profile::Legacy {
+                assert_eq!(g.observed, SIZE);
+                // Table I in chronological file order (R16/R17 occur earlier).
+                let leading = g
+                    .regions
+                    .iter()
+                    .take_while(|r| match r.kind {
+                        Kind::Allocation(j) => f.ofdm.allocations[j].modulation == "BPSK",
+                        Kind::Suffix => false,
+                        _ => true,
+                    })
+                    .last()
+                    .unwrap()
+                    .stop;
+                assert_eq!(
+                    leading,
+                    [
+                        12744, 14792, 10924, 8648, 12744, 27080, 10810, 6600, 12744, 41416, 10810,
+                        8648, 12744, 27080, 27308, 6600, 10810, 25032
+                    ][i]
+                );
+                let ends = g.signal_ends.unwrap();
+                if i == 2 {
+                    assert_eq!(ends[1], 296995);
+                    assert_eq!(g.descriptor_end, 296995);
+                }
+                for (j, &end) in ends.iter().enumerate() {
+                    deltas[j].push(g.descriptor_end as i64 - end as i64)
+                }
+            } else if i == 9 {
+                assert_eq!(g.observed, 35 * 1004);
+                assert_eq!(f.ofdm.allocations[0].checks.len(), 6);
+                assert!(g.signal_ends.is_none() && g.periodic.is_none());
+                assert!(g.regions.last().unwrap().mean_iq.is_none());
+            } else {
+                let tail = g.periodic.as_ref().unwrap();
+                assert!(tail.held_score >= 0.8);
+                assert_eq!(tail.refined, g.descriptor_end);
+            }
+        }
+    }
+    assert_eq!((regions, measured), (193, 8167540));
+    assert_eq!(
+        deltas[1]
+            .iter()
+            .filter(|&&d| d != 0)
+            .copied()
+            .collect::<Vec<_>>(),
+        [2, 1]
+    );
+    assert_eq!(
+        deltas.map(|row| row.iter().filter(|&&d| d == 0).count()),
+        [9, 16, 15]
+    );
+}

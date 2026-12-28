@@ -690,7 +690,7 @@ fn physical(d: &Canvas, f: &Frame, index: usize, col: Ink) {
         173.,
         20.,
         DIM,
-        format!("256 IQ   RMS {:.3}", a.nearest_rms),
+        format!("256 IQ   RMS {:.3}", a.nearest_rms.unwrap_or_default()),
     );
     d.scatter(x, 202., true, Some(&a.points), col);
     d.num(x, 408., 22., MINT, "H1 + H2   CRC8 OK");

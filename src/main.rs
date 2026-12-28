@@ -1,5 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+mod atlas;
 mod display;
+mod export;
 mod paint;
 mod replay;
 mod scene;
@@ -9,6 +11,7 @@ use starlink_sim::{Capture, Profile, load};
 use std::{path::PathBuf, time::Instant};
 
 struct App {
+    atlas: atlas::Atlas,
     captures: Vec<Capture>,
     logo: TextureHandle,
     lang: usize,
@@ -50,7 +53,16 @@ impl App {
             })
             .map_or(0, |i| i + 1);
         let eight = captures.len() == 2 && source == 0 && !flag("--video");
+        let grid = flag("--grid") || arg("--frame").is_some();
+        let grid_source = source
+            .checked_sub(1)
+            .unwrap_or_else(|| captures.len().saturating_sub(1));
+        let grid_frame = arg("--frame")
+            .and_then(|s| s.parse::<usize>().ok())
+            .unwrap_or(1)
+            .saturating_sub(1);
         let mut app = Self {
+            atlas: atlas::Atlas::new(grid, grid_source, grid_frame),
             bands: replay::Replay::new(&captures),
             eight,
             ofdm: flag("--ofdm") || eight,
@@ -150,6 +162,43 @@ impl App {
         if key(Key::F11) || key(Key::Escape) && self.fullscreen {
             self.fullscreen = !self.fullscreen;
             ctx.send_viewport_cmd(ViewportCommand::Fullscreen(self.fullscreen));
+        }
+        if !self.captures.is_empty()
+            && (key(Key::G)
+                || !self.atlas.open
+                    && click(
+                        "open-grid",
+                        1485.,
+                        1034.,
+                        286.,
+                        42.,
+                        d.l("打开帧格", "Open frame grid", "Abrir mapa"),
+                    ))
+        {
+            if self.atlas.open {
+                self.atlas.open = false;
+                self.last = Instant::now();
+            } else {
+                let (index, t) = if self.eight {
+                    let lane = self.pin.unwrap_or((self.time / 2.) as usize % 8);
+                    (lane % 2, replay::cursor(&self.captures, lane, self.time).1)
+                } else {
+                    (self.source.saturating_sub(1), self.time)
+                };
+                let c = &self.captures[index];
+                let frame = c
+                    .atlas()
+                    .take_while(|f| f.time_ms <= t)
+                    .count()
+                    .saturating_sub(1);
+                self.atlas = atlas::Atlas::new(true, index, frame);
+                self.playing = false;
+            }
+        }
+        if self.atlas.open {
+            self.atlas_view(ui, &d);
+            self.finish_draw(&ctx);
+            return;
         }
         if key(Key::Space)
             || click(
@@ -618,18 +667,28 @@ impl App {
                 format!("{speed}×")
             },
         );
-        d.txt(
-            1497.,
-            y,
-            19.,
-            DIM,
-            if self.captures.len() < 2 {
-                d.l("录波源不完整", "Missing capture", "Falta captura")
-            } else {
-                d.l("灰色为历史记录", "Gray is history", "Gris = historial")
-            },
-        );
+        if !self.captures.is_empty() {
+            d.block(1485., 1034., 286., 42., PANEL);
+            d.mid(
+                1628.,
+                1054.,
+                20.,
+                MINT,
+                d.l("逐帧帧格图   [G]", "Frame grid   [G]", "Mapa de trama  [G]"),
+            );
+        } else {
+            d.txt(
+                1497.,
+                1054.,
+                19.,
+                GOLD,
+                d.l("缺少录波", "Missing IQ", "Falta IQ"),
+            )
+        }
         d.num(1798., y, 19., DIM, concat!("v", env!("CARGO_PKG_VERSION")));
+        self.finish_draw(&ctx);
+    }
+    fn finish_draw(&mut self, ctx: &Context) {
         self.count += 1;
         if self.count >= 6
             && let Some(path) = self.screenshot.take()
@@ -680,6 +739,12 @@ fn main() -> anyhow::Result<()> {
         );
         captures.push(c);
     }
+    if let Some(path) = arg("--atlas") {
+        export::export(std::path::Path::new(&path), &captures)?;
+        if !flag("--report") {
+            return Ok(());
+        }
+    }
     if let Some(path) = arg("--report") {
         anyhow::ensure!(!captures.is_empty(), "no verified IQ");
         let series=captures.iter().map(|c|{
@@ -689,11 +754,19 @@ fn main() -> anyhow::Result<()> {
              "fft_windows":c.spectra.len(),"window_length":starlink_sim::N,
              "power_reference":if c.profile==Profile::Ut{"CI16 / 32768"}else{"complex amplitude 1"},
              "accepted":c.frames.len(),"failed_candidates":c.rejected,
-             "states":c.frames
+             "states":c.frames,"edge":c.edge,
+             "atlas":c.atlas().enumerate().map(|(i,f)|serde_json::json!({"label":atlas::title(c.profile,i),"gps":f.gps,"observed":f.grid.observed})).collect::<Vec<_>>()
             })
         }).collect::<Vec<_>>();
         let report = serde_json::json!({"version":env!("CARGO_PKG_VERSION"),
             "scope":"independent IQ sources only",
+            "grid":{"body":"slots 2..301 inclusive, k=-512..511, 1004 data positions per slot",
+            "geometry":"r=1004*(s-2)+q, first and last inclusive, stop exclusive",
+            "gain":"one complex least-squares gain per frame from 228 reencoded H1 resources",
+            "edge":"separate from replay counts, Legacy leading PSS incomplete, UT last body truncated",
+            "signal_ends":"Legacy onset by Eq. 17, nu=[0.01,0.02,0.04], fixed point (1+i)/sqrt(2)",
+            "periodic":"UT E067 signed period 60, independent phase test before refinement",
+            "iq":"v3.bin interleaved little-endian f32 I/Q, states in order followed by edge, observed pairs each"},
             "virtual_lanes":if captures.len()==2 {(0..8).map(|i|{
                 let(c,ms)=replay::cursor(&captures,i,0.);
                 serde_json::json!({"lane":i+1,"source":c.profile.spec().0,"offset_ms":ms,"period_ms":c.duration_ms})
@@ -722,6 +795,21 @@ fn main() -> anyhow::Result<()> {
             "requested IQ capture missing"
         );
     }
+    if flag("--grid") || flag("--frame") {
+        let c = captures
+            .iter()
+            .rev()
+            .find(|c| arg("--source").is_none_or(|s| s == c.profile.spec().3.to_string()))
+            .ok_or_else(|| anyhow::anyhow!("grid requires IQ"))?;
+        if flag("--frame") {
+            anyhow::ensure!(
+                arg("--frame")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .is_some_and(|n| (1..=c.atlas().count()).contains(&n)),
+                "invalid 1-based frame"
+            )
+        }
+    }
     let im = logo();
     let width = arg("--width")
         .and_then(|v| v.parse::<f32>().ok())
@@ -747,7 +835,15 @@ fn main() -> anyhow::Result<()> {
             env!("CARGO_PKG_VERSION")
         ),
         opts,
-        Box::new(move |cc| Ok(Box::new(App::new(&cc.egui_ctx, captures, im)))),
+        Box::new(move |cc| {
+            let initial = std::env::args().len() == 1 && captures.len() == 2;
+            let mut app = App::new(&cc.egui_ctx, captures, im);
+            if initial {
+                app.atlas = atlas::Atlas::new(true, 1, 2);
+                app.playing = false;
+            }
+            Ok(Box::new(app))
+        }),
     )
     .map_err(|e| anyhow::anyhow!("{e}"))
 }
@@ -837,6 +933,24 @@ mod tests {
                 assert!(row.power <= 0.);
             }
         }
+        press(&ctx, &mut app, Key::G);
+        assert!(app.atlas.open);
+        for key in [
+            Key::M,
+            Key::Home,
+            Key::ArrowRight,
+            Key::ArrowDown,
+            Key::CloseBracket,
+            Key::Z,
+            Key::D,
+            Key::End,
+            Key::M,
+            Key::End,
+        ] {
+            press(&ctx, &mut app, key);
+        }
+        press(&ctx, &mut app, Key::G);
+        assert!(!app.atlas.open);
         app.time = 1.;
         press(&ctx, &mut app, Key::ArrowDown);
         assert_eq!(app.allocation, 1);

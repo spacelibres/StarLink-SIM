@@ -1,3 +1,4 @@
+pub mod grid;
 pub mod ofdm;
 use anyhow::{Context, Result, ensure};
 use leosop::{
@@ -47,10 +48,12 @@ pub struct Frame {
     pub cfo_hz: f64,
     pub sampling_scale: f64,
     pub ofdm: ofdm::Physical,
+    pub grid: grid::Grid,
 }
 pub struct Capture {
     pub profile: Profile,
     pub frames: Vec<Frame>,
+    pub edge: Frame,
     pub spectra: Vec<Vec<f32>>,
     pub power: Vec<f32>,
     pub duration_ms: f64,
@@ -149,7 +152,7 @@ fn frame(
 ) -> Result<Frame> {
     let m = state.message;
     ensure!(
-        state.slots == 301 && m.gps_nano < 1_000_000_000 && state.q > 0,
+        (20..=301).contains(&state.slots) && m.gps_nano < 1_000_000_000 && state.q > 0,
         "incomplete frame"
     );
     let h =
@@ -166,14 +169,16 @@ fn frame(
     let second = frontend::decode_pdu(&h.normalized, 228 + 2048 * state.q as usize, "h2")?;
     ensure!(second.words == state.h2_words, "second header mismatch");
     let reference = calibrate(&h, state.q, state.directory_len)?;
+    let ofdm = ofdm::decode(
+        models,
+        &h,
+        &state.h2_words,
+        &reference.gain,
+        reference.clock,
+    )?;
     Ok(Frame {
-        ofdm: ofdm::decode(
-            models,
-            &h,
-            &state.h2_words,
-            &reference.gain,
-            reference.clock,
-        )?,
+        grid: grid::Grid::build(&h, &ofdm, ut)?,
+        ofdm,
         time_ms: epoch / 480000.,
         id: m.satellite_id,
         gps: format!("{}.{:09}", m.gps_second, m.gps_nano),
@@ -188,7 +193,12 @@ fn frame(
     })
 }
 
-fn ut_frame(iq: &[C], slot: usize, models: &ofdm::Models) -> Result<Frame> {
+fn ut_frame(
+    iq: &[C],
+    slot: usize,
+    models: &ofdm::Models,
+    previous: Option<&Frame>,
+) -> Result<Frame> {
     let center = 240000. + slot as f64 * 640001.6;
     let coarse = -171096.296875;
     let (peak, score) =
@@ -197,7 +207,13 @@ fn ut_frame(iq: &[C], slot: usize, models: &ofdm::Models) -> Result<Frame> {
     let (epoch, score) =
         pss::acquire_pss_250(iq, peak - 1., peak + 1., 0.0625, coarse).context("no fine PSS")?;
     ensure!(score >= 0.55, "weak refined PSS");
-    let (scale, cfo, _) = frontend::refine_anchors(iq, epoch, 1., coarse)?;
+    let (scale, cfo) = if slot == 37 {
+        let last = previous.context("missing UT anchor")?;
+        (last.sampling_scale, last.cfo_hz)
+    } else {
+        let (s, c, _) = frontend::refine_anchors(iq, epoch, 1., coarse)?;
+        (s, c)
+    };
     ensure!(
         (0.999..1.001).contains(&scale) && cfo.is_finite(),
         "pilot fit"
@@ -218,30 +234,48 @@ pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
         format!("{:x}", digest.finalize()) == hash,
         "SHA-256 mismatch {name}"
     );
-    let cache = root.join(format!("{name}.v2.json"));
+    let cache = root.join(format!("{name}.v3.json"));
+    let side = root.join(format!("{name}.v3.bin"));
+    let mut edge = None;
     let mut frames = vec![];
     let mut rejected = vec![];
     let expected = match profile {
-        Profile::Ut => "3462501dd566f47b430e10c70e96d0c8ed78f96880234fb60b620c8f87adbbe0",
-        Profile::Legacy => "9cb8fe845f03840368962c684393993905a5f65b6d5d9b7888e28511b5ffc459",
+        Profile::Ut => "5bff238acd902a86fb970c67158542c339dc7a9b836f5e485dab0a1e79823994",
+        Profile::Legacy => "2eb3ce2af9405715f65465b1250d7996dbeddbfd1a5400c5c8819cc6d23a9e6d",
     };
     let saved = fs::read(&cache).unwrap_or_default();
-    let fresh = rebuild || format!("{:x}", Sha256::digest(&saved)) != expected;
-    if !fresh {
-        let (source, states, failures): (String, Vec<Frame>, Vec<(usize, String)>) =
-            serde_json::from_slice(&saved)?;
+    let mut fresh = true;
+    if !rebuild && format!("{:x}", Sha256::digest(&saved)) == expected {
+        let (source, mut states, failures, mut extra, grid_sha): (
+            String,
+            Vec<Frame>,
+            Vec<(usize, String)>,
+            Frame,
+            String,
+        ) = serde_json::from_slice(&saved)?;
         ensure!(source == hash, "stale frame index");
-        frames = states;
-        rejected = failures;
+        let bytes = fs::read(&side).unwrap_or_default();
+        if format!("{:x}", Sha256::digest(&bytes)) == grid_sha {
+            grid::unpack(states.iter_mut().chain([&mut extra]), &bytes)?;
+            frames = states;
+            rejected = failures;
+            edge = Some(extra);
+            fresh = false;
+        }
     }
     let (iq, reference) = match profile {
         Profile::Ut => {
             let iq = pss::read_ci16(&path, size / 4)?;
             if fresh {
                 let models = ofdm::Models::load(root)?;
-                for i in 0..37 {
-                    match ut_frame(&iq, i, &models) {
+                for i in 0..=37 {
+                    match ut_frame(&iq, i, &models, frames.last()) {
+                        Ok(f) if f.grid.observed < grid::SIZE => {
+                            ensure!(i == 37, "unexpected incomplete body");
+                            edge = Some(f)
+                        }
                         Ok(f) => frames.push(f),
+                        Err(e) if i == 37 => return Err(e.context("UT edge")),
                         Err(e) => rejected.push((i, e.to_string())),
                     }
                 }
@@ -256,6 +290,20 @@ pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
                 ensure!(report.frames.len() == 17, "partial legacy tracking");
                 let initial =
                     (report.frames[16].epoch_480 - report.frames[0].epoch_480) / (16. * 640000.);
+                // PSS of the preceding frame starts before the file. Its SSS and
+                // all body slots are present. Project the epoch only one period.
+                let epoch = report.frames[0].epoch_480 - initial * 640000.;
+                ensure!(epoch < 0. && epoch + 2112. > 0., "unexpected leading epoch");
+                let mut cfo = report.frames[0].cfo_hz;
+                let mut scale = initial;
+                for _ in 0..2 {
+                    let g = frontend::capture_grid_with_ratio(&iq, epoch, scale, cfo, 1.)?;
+                    let r = frontend::pilot_residual(&g)?;
+                    cfo += r.frequency_hz;
+                    scale *= 1. + r.clock_fraction;
+                }
+                let state = receiver::receive_iq_480(&iq, epoch, scale, cfo)?;
+                edge = Some(frame(&iq, false, epoch, scale, cfo, state, &models)?);
                 for f in report.frames {
                     let mut scale = initial;
                     let mut cfo = f.cfo_hz;
@@ -296,12 +344,29 @@ pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
             && frames.windows(2).all(|w| w[0].time_ms < w[1].time_ms),
         "invalid frame index"
     );
+    let edge = edge.context("edge frame missing")?;
+    ensure!(
+        frames.iter().all(|f| f.grid.observed == grid::SIZE)
+            && match profile {
+                Profile::Ut =>
+                    edge.grid.observed < grid::SIZE && edge.time_ms > frames.last().unwrap().time_ms,
+                Profile::Legacy => edge.grid.observed == grid::SIZE && edge.time_ms < 0.,
+            },
+        "edge coverage"
+    );
     if rebuild {
-        fs::write(cache, serde_json::to_vec(&(hash, &frames, &rejected))?)?;
+        let bytes = grid::pack(frames.iter().chain([&edge]));
+        let grid_sha = format!("{:x}", Sha256::digest(&bytes));
+        fs::write(side, bytes)?;
+        fs::write(
+            cache,
+            serde_json::to_vec(&(hash, &frames, &rejected, &edge, grid_sha))?,
+        )?;
     }
     let (spectra, power) = analyze(&iq, reference);
     let duration_ms = iq.len() as f64 / (rate * 1000.);
     Ok(Capture {
+        edge,
         profile,
         frames,
         spectra,
@@ -311,6 +376,14 @@ pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
     })
 }
 impl Capture {
+    pub fn atlas(&self) -> impl Iterator<Item = &Frame> {
+        let first = self.profile == Profile::Legacy;
+        first
+            .then_some(&self.edge)
+            .into_iter()
+            .chain(&self.frames)
+            .chain((!first).then_some(&self.edge))
+    }
     pub fn index(&self, ms: f64) -> usize {
         ((ms * self.profile.spec().3 * 1000. / N as f64) as usize).min(self.power.len() - 1)
     }
