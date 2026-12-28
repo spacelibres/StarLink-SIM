@@ -162,7 +162,7 @@ fn broadcast_table(
     }
     Ok(())
 }
-fn page(s: &mut String, f: &Frame, name: &str, rate: f64) -> std::fmt::Result {
+fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> std::fmt::Result {
     let p = &f.ofdm;
     let g = &f.grid;
     write!(
@@ -170,6 +170,34 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64) -> std::fmt::Result {
         r##"<article id="{name}"><div class="caption"><h2>{name}　{rate} MS/s</h2><code>GPS {}　 PSS {:.7} ms　 F {}　 ID {}　 {} / 301200 RE</code><a href="#intro" class="top">返回索引 ↑</a></div>"##,
         f.gps, f.time_ms, p.clock.counter, f.id, g.observed
     )?;
+    if let Some(m) = starlink_sim::doppler::predict(f, rf) {
+        write!(
+            s,
+            "<p>广播参考点 {:.6}°, {:.6}°　M28 码字 {}　斜距 {:.3} km　距离率 {:+.3} m/s　几何多普勒 {:+.3} Hz/GHz",
+            m.reference_deg[0],
+            m.reference_deg[1],
+            m.m28_words,
+            m.range_m / 1000.,
+            m.range_rate_mps,
+            m.hz_per_ghz
+        )?;
+        if let (Some(hz), Some(frequency)) = (m.geometric_hz, m.assumed_rf_hz) {
+            write!(s, "　按指定 {:.6} GHz 换算 {hz:+.3} Hz", frequency / 1e9)?;
+        }
+        if let Some(hz) = m.receiver_cfo_hz {
+            write!(s, "　接收频偏 {hz:+.3} Hz",)?;
+        } else {
+            s.push_str("　接收频偏沿用前帧。")
+        }
+        if let Some((level, cell)) = m.compatible_h3_centers.first() {
+            write!(
+                s,
+                "<br>最粗相容 H3 中心 R{level} <code>{cell}</code>　另有 {} 个更细网格中心相容。",
+                m.compatible_h3_centers.len() - 1
+            )?;
+        }
+        s.push_str("　未确认服务小区。接收频偏含本振等误差，无法据此可靠定位终端。</p>");
+    }
     if f.time_ms < 0. {
         s.push_str("<strong>PSS 开头缺样，起点为外推值。SSS 和帧体完整。</strong>")
     }
@@ -490,7 +518,13 @@ pub fn export(path: &Path, cs: &[Capture]) -> Result<()> {
     }
     for c in cs.iter().rev() {
         for (i, f) in c.atlas().enumerate() {
-            page(&mut out, f, &title(c.profile, i), c.profile.spec().3)?;
+            page(
+                &mut out,
+                f,
+                &title(c.profile, i),
+                c.profile.spec().3,
+                c.rf(crate::rf_setting()?),
+            )?;
         }
     }
     out.push_str("</body></html>");

@@ -144,4 +144,13 @@ theorem unit_key_bound (j n : ℕ) (hj : j < n) :
   have h : j + 1 ≤ n := hj
   constructor <;> linarith
 
+-- A single observation with free additive frequency bias cannot distinguish
+-- two geometric range rates. The scale includes the sign and RF wavelength.
+theorem doppler_free_bias (scale r₁ r₂ bias : ℝ) :
+    scale * r₁ + bias = scale * r₂ + (bias + scale * (r₁ - r₂)) := by ring
+
+theorem doppler_linear_nuisance (model t a b offset drift : ℝ) :
+    model + offset + drift * t =
+    (model + a + b*t) + (offset-a) + (drift-b)*t := by ring
+
 end Downlink

@@ -17,6 +17,8 @@ pub struct Atlas {
     active: (usize, usize, usize),
     page: usize,
     records: bool,
+    doppler: bool,
+    rf: Option<(Profile, f64)>,
     zoom: bool,
     magnitude: bool,
     running: bool,
@@ -36,6 +38,8 @@ impl Atlas {
             active: (usize::MAX, 0, 0),
             page: 0,
             records: crate::flag("--records"),
+            doppler: crate::flag("--doppler"),
+            rf: crate::rf_setting().ok().flatten(),
             zoom: false,
             focus: None,
             magnitude: false,
@@ -110,6 +114,208 @@ pub fn fmt(f: &Frame, r: &Region) -> String {
         Kind::Suffix if f.grid.periodic.is_some() => "P60".into(),
         Kind::Suffix => "REF?".into(),
     }
+}
+fn geometry(d: &Canvas, frames: &[&Frame], index: usize, rf: Option<f64>) {
+    let f = frames[index];
+    let x = 1356.;
+    d.block(1336., 144., 568., 873., PANEL);
+    d.block(x, 162., 7., 30., MINT);
+    d.txt(
+        x + 20.,
+        177.,
+        25.,
+        FG,
+        d.l(
+            "广播参考点与多普勒",
+            "Reference Doppler",
+            "Doppler de referencia",
+        ),
+    );
+    let models = frames
+        .iter()
+        .map(|f| starlink_sim::doppler::predict(f, rf))
+        .collect::<Vec<_>>();
+    let Some(m) = &models[index] else {
+        d.txt(
+            x,
+            240.,
+            21.,
+            GOLD,
+            d.l("缺少地面参考点", "No reference", "Sin referencia"),
+        );
+        return;
+    };
+    d.num(
+        x,
+        230.,
+        21.,
+        FG,
+        format!(
+            "ID {}     F {}    M28 × {}",
+            f.id, f.ofdm.clock.counter, m.m28_words
+        ),
+    );
+    d.num(
+        x,
+        273.,
+        22.,
+        MINT,
+        format!("{:+.6}°   {:+.6}°", m.reference_deg[0], m.reference_deg[1]),
+    );
+    if let (Some((lo, cell)), Some((hi, _))) = (
+        m.compatible_h3_centers.first(),
+        m.compatible_h3_centers.last(),
+    ) {
+        d.num(x, 314., 21., FG, format!("H3  {cell}   R{lo}…{hi}"));
+    }
+    d.txt(
+        x,
+        351.,
+        18.,
+        DIM,
+        d.l(
+            "显示最粗相容网格。M28 的服务小区未确认。",
+            "Coarsest match. M28 serving cell unknown.",
+            "Celda mayor compatible. Servicio M28 sin validar.",
+        ),
+    );
+    d.line(x, 381., 1884., 381., 1., GRID);
+    d.num(
+        x,
+        417.,
+        20.,
+        FG,
+        format!(
+            "{:.3} km    El {:.2}°    {:+.3} m/s",
+            m.range_m / 1e3,
+            m.elevation_deg,
+            m.range_rate_mps
+        ),
+    );
+    d.txt(
+        x,
+        469.,
+        20.,
+        DIM,
+        d.l(
+            "几何预测 · 静止参考点",
+            "Prediction · stationary reference",
+            "Predicción · referencia fija",
+        ),
+    );
+    d.num(x, 513., 30., MINT, format!("{:+.3} Hz/GHz", m.hz_per_ghz));
+    if let (Some(r), Some(hz)) = (m.assumed_rf_hz, m.geometric_hz) {
+        d.num(
+            x,
+            556.,
+            21.,
+            FG,
+            format!("RF {:.6} GHz    {hz:+.2} Hz", r / 1e9),
+        );
+    } else {
+        d.txt(
+            x,
+            556.,
+            19.,
+            GOLD,
+            d.l(
+                "未指定射频载频，按每 GHz 显示。",
+                "No RF supplied. Normalized per GHz.",
+                "Sin portadora. Valor por GHz.",
+            ),
+        );
+    }
+    d.block(x, 590., 528., 180., PLOT);
+    let lo = models
+        .iter()
+        .flatten()
+        .map(|m| m.hz_per_ghz)
+        .fold(f64::INFINITY, f64::min);
+    let hi = models
+        .iter()
+        .flatten()
+        .map(|m| m.hz_per_ghz)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let start = frames[0].time_ms;
+    let duration = (frames[frames.len() - 1].time_ms - start).max(1e-9);
+    let mut prev = None;
+    for (i, item) in models.iter().enumerate() {
+        let Some(v) = item else {
+            prev = None;
+            continue;
+        };
+        let u = x + 18. + 492. * ((frames[i].time_ms - start) / duration) as f32;
+        let y = 721. - 108. * ((v.hz_per_ghz - lo) / (hi - lo).max(1e-12)) as f32;
+        if let Some((a, b)) = prev {
+            d.line(a, b, u, y, 2., MINT)
+        }
+        prev = Some((u, y));
+        d.p.circle_filled(
+            d.pt(u, y),
+            4. * d.scale,
+            if v.m28_words > 0 { GOLD } else { MINT },
+        );
+        if i == index {
+            d.p.circle_stroke(d.pt(u, y), 9. * d.scale, Stroke::new(2., FG));
+        }
+    }
+    d.num(
+        x + 12.,
+        747.,
+        17.,
+        DIM,
+        format!("Δ {:.3} Hz/GHz    {:.3} ms", hi - lo, duration),
+    );
+    d.num(x + 425., 747., 17., GOLD, "● M28");
+    d.txt(
+        x,
+        812.,
+        19.,
+        DIM,
+        d.l(
+            "接收机频偏 · 包含本振等误差",
+            "Receiver CFO · includes oscillator errors",
+            "CFO con errores de oscilador",
+        ),
+    );
+    if let Some(cfo) = m.receiver_cfo_hz {
+        d.num(x, 852., 25., FG, format!("{cfo:+.3} Hz"))
+    } else {
+        d.txt(
+            x,
+            852.,
+            19.,
+            GOLD,
+            d.l(
+                "沿用前帧，未独立测量",
+                "Inherited from prior frame",
+                "Heredado de la trama anterior",
+            ),
+        )
+    }
+    d.line(x, 892., 1884., 892., 1., GRID);
+    d.txt(
+        x,
+        931.,
+        20.,
+        GOLD,
+        d.l(
+            "单星短弧，无法可靠定位接收机。",
+            "Short single-satellite arc. No reliable fix.",
+            "Arco corto de un satélite. Sin posición fiable.",
+        ),
+    );
+    d.txt(
+        x,
+        978.,
+        18.,
+        DIM,
+        d.l(
+            "左右切帧   ·   V 返回区域详情",
+            "Arrows change frame   ·   V returns to region",
+            "Flechas para cambiar   ·   V para volver",
+        ),
+    );
 }
 fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
     let g = &f.grid;
@@ -1143,7 +1349,24 @@ impl App {
         let regions = &g.regions;
         d.num(844., 35., 25., MINT, title(c.profile, state.frame));
         d.num(942., 35., 22., FG, format!("GPS  {}", f.gps));
-        d.num(1308., 35., 22., DIM, format!("{:.6} ms", f.time_ms));
+        d.num(1270., 35., 20., DIM, format!("{:.6} ms", f.time_ms));
+        if key(Key::V) || button("doppler", 1446., 11., 156., 47.) {
+            state.doppler = !state.doppler;
+        }
+        d.block(
+            1446.,
+            11.,
+            156.,
+            47.,
+            if state.doppler { rgb(0x16504c) } else { PANEL },
+        );
+        d.mid(
+            1524.,
+            35.,
+            20.,
+            MINT,
+            d.l("多普勒 [V]", "Doppler [V]", "Doppler [V]"),
+        );
         state.region = state.region.min(regions.len() - 1);
         if key(Key::ArrowUp) || key(Key::ArrowDown) {
             state.region = (state.region
@@ -1440,7 +1663,13 @@ impl App {
             };
             state.active = active;
         }
-        if let Some(l) = layout {
+        if state.doppler && key(Key::B) && layout.is_some() {
+            state.doppler = false;
+            state.records = false;
+        }
+        if state.doppler {
+            geometry(d, &frames, state.frame, c.rf(state.rf));
+        } else if let Some(l) = layout {
             let y = if state.records { 955. } else { 154. };
             if button("records", 1660., y, 220., 45.) || key(Key::B) {
                 state.records = !state.records;

@@ -53,7 +53,8 @@ impl App {
             })
             .map_or(0, |i| i + 1);
         let eight = captures.len() == 2 && source == 0 && !flag("--video");
-        let grid = flag("--grid") || flag("--records") || arg("--frame").is_some();
+        let grid =
+            flag("--doppler") || flag("--grid") || flag("--records") || arg("--frame").is_some();
         let grid_source = source
             .checked_sub(1)
             .unwrap_or_else(|| captures.len().saturating_sub(1));
@@ -716,7 +717,23 @@ impl eframe::App for App {
         self.draw(ui);
     }
 }
+fn rf_setting() -> anyhow::Result<Option<(Profile, f64)>> {
+    if !flag("--rf-hz") {
+        return Ok(None);
+    }
+    let hz = arg("--rf-hz")
+        .and_then(|v| v.parse::<f64>().ok())
+        .filter(|v| v.is_finite() && *v > 0. && *v <= 1e12)
+        .ok_or_else(|| anyhow::anyhow!("invalid --rf-hz"))?;
+    let profile = match arg("--source").as_deref() {
+        Some("480") => Profile::Legacy,
+        Some("250") => Profile::Ut,
+        _ => anyhow::bail!("--rf-hz requires --source 250 or 480"),
+    };
+    Ok(Some((profile, hz)))
+}
 fn main() -> anyhow::Result<()> {
+    let rf = rf_setting()?;
     let exe = std::env::current_exe()?;
     let dir = arg("--data").map(PathBuf::from).unwrap_or_else(|| {
         let local = exe.parent().unwrap().join("data");
@@ -739,6 +756,12 @@ fn main() -> anyhow::Result<()> {
         );
         captures.push(c);
     }
+    if let Some((source, _)) = rf {
+        anyhow::ensure!(
+            captures.iter().any(|c| c.profile == source),
+            "RF source missing"
+        );
+    }
     if let Some(path) = arg("--atlas") {
         export::export(std::path::Path::new(&path), &captures)?;
         if !flag("--report") {
@@ -755,11 +778,14 @@ fn main() -> anyhow::Result<()> {
              "power_reference":if c.profile==Profile::Ut{"CI16 / 32768"}else{"complex amplitude 1"},
              "accepted":c.frames.len(),"failed_candidates":c.rejected,
              "states":c.frames,"edge":c.edge,
-             "atlas":c.atlas().enumerate().map(|(i,f)|serde_json::json!({"label":atlas::title(c.profile,i),"gps":f.gps,"observed":f.grid.observed})).collect::<Vec<_>>()
+             "doppler_arc":starlink_sim::doppler::arc_check(c,false),
+             "m28_arc":starlink_sim::doppler::arc_check(c,true),
+             "atlas":c.atlas().enumerate().map(|(i,f)|serde_json::json!({"label":atlas::title(c.profile,i),"gps":f.gps,"observed":f.grid.observed,"reference_prediction":starlink_sim::doppler::predict(f,c.rf(rf))})).collect::<Vec<_>>()
             })
         }).collect::<Vec<_>>();
         let report = serde_json::json!({"version":env!("CARGO_PKG_VERSION"),
             "scope":"independent IQ sources only",
+            "doppler_note":"Stationary Code 5 ground reference, h=0 m, first-order ECEF. CFO includes frequency errors. H3 centers within 1 mm are candidates only. Arc checks exclude incomplete bodies and remove a fitted constant and linear drift. No terminal fix.",
             "grid":{"body":"slots 2..301 inclusive, k=-512..511, 1004 data positions per slot",
             "geometry":"r=1004*(s-2)+q, first and last inclusive, stop exclusive",
             "gain":"one complex least-squares gain per frame from 228 reencoded H1 resources",
@@ -798,7 +824,7 @@ fn main() -> anyhow::Result<()> {
             "requested IQ capture missing"
         );
     }
-    if flag("--grid") || flag("--records") || flag("--frame") {
+    if flag("--doppler") || flag("--grid") || flag("--records") || flag("--frame") {
         let c = captures
             .iter()
             .rev()

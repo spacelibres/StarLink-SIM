@@ -1,8 +1,10 @@
-# spacelibre · Starlink Sim 0.1.7
+# spacelibre · Starlink Sim 0.1.8
 
 Rust 桌面回放工具。Windows 本地包中双击 `starlink-sim.exe`。保留同目录的 `data`。不连接 SDR，不需要联网，不发送数据。
 
 **双击启动默认打开逐帧图，按 G 返回监测台。** 两份宽带录波齐全时，默认选中 480 MS/s 的 L02。用 M 换文件，左右键切帧，上下键选区域。点击帧格查看实测 I/Q，方括号键逐个资源移动，Z 放大，D 切换幅度，空格逐帧展示。查看 [逐区解释与论文核对](docs/FRAME-GRID.md)。
+
+**多普勒与 M28**　按 V 查看同帧广播参考点、H3 相容中心、几何多普勒曲线和接收机频偏。黄色为 M28 分配。默认单位 Hz/GHz，只有指定来源及射频载频时才换算为 Hz。见 [M28 对照和接收机定位限制](docs/DOPPLER.md)。此功能使用离线录播。
 
 **逐帧广播记录**　选中 02 区按 B，翻页查看控制记录长度、可选条目、单元序号、分组和未归类位段。参阅 [28 帧清单与同步复查](docs/BROADCAST.md)。可用 `--records --source 480 --frame 1 --region 2 --page 2` 直达。
 

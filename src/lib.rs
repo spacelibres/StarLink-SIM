@@ -1,4 +1,5 @@
 pub mod broadcast;
+pub mod doppler;
 pub mod grid;
 pub mod ofdm;
 pub mod records;

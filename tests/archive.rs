@@ -428,3 +428,51 @@ fn broadcast_inventory() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires both public IQ files"]
+fn reference_doppler() {
+    use starlink_sim::doppler::{arc_check, predict};
+    for (profile, res, h3, expected) in [
+        (Profile::Legacy, 5, "851196c7fffffff", 15143.2619242),
+        (Profile::Ut, 6, "86489e227ffffff", -13981.619472),
+    ] {
+        let c = load(Path::new("data"), profile, false).unwrap();
+        let mut indices = vec![];
+        for (i, f) in c.atlas().enumerate() {
+            let p = predict(f, None).unwrap();
+            assert!(p.geometric_hz.is_none());
+            assert_eq!(p.compatible_h3_centers[0], (res, h3.to_string()));
+            assert_eq!(p.compatible_h3_centers.len(), 16 - res as usize);
+            assert_eq!(
+                p.receiver_cfo_hz.is_some(),
+                !(profile == Profile::Ut && i == 9)
+            );
+            if i == 0 {
+                assert!((p.hz_per_ghz - expected).abs() < 0.001)
+            }
+            let rf = 12e9;
+            let v = predict(f, Some(rf)).unwrap();
+            assert!((v.geometric_hz.unwrap() + p.range_rate_mps * rf / 299792458.).abs() < 1e-8);
+            if p.m28_words > 0 {
+                indices.push((i, p.m28_words))
+            }
+        }
+        let arc = arc_check(&c, false).unwrap();
+        assert_eq!(arc.frames, if profile == Profile::Legacy { 18 } else { 9 });
+        if profile == Profile::Legacy {
+            assert_eq!(indices, [(2, 50), (6, 50), (10, 41), (14, 48)]);
+            let m = arc_check(&c, true).unwrap();
+            assert_eq!(m.frames, 4);
+            assert!((m.span_ms - 16.).abs() < 0.001);
+            for [before, after] in [
+                m.east_km_before_after_detrending_hz_per_ghz,
+                m.north_km_before_after_detrending_hz_per_ghz,
+            ] {
+                assert!(before > 8. && after < 1e-6)
+            }
+        } else {
+            assert!(indices.is_empty() && arc_check(&c, true).is_none())
+        }
+    }
+}
