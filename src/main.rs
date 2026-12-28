@@ -786,7 +786,7 @@ fn main() -> anyhow::Result<()> {
         let report = serde_json::json!({"version":env!("CARGO_PKG_VERSION"),
             "scope":"Replay covers two pinned IQ sources. m28_history is a separate offline archive projection, not extra IQ frames.",
             "m28_history":starlink_sim::m28::history(),
-            "m28_note":"C and T independently group 5-byte fields and 2-byte labels, in first-observed order. Only whole segments qualify. History histogram [C,T,bytes,count], lag_equal [lag,equal,pairs], m28_equal [L source,L target,equal], Qin links [source,target,counter step]. No user or terminal association. Null terminal count means unknown. The separate SID test applies only to 60-bit broadcast descriptors.",
+            "m28_note":"C and T independently group 5-byte fields and 2-byte labels, in first-observed order. Only whole segments qualify. Descriptors are bitwise rereads. next_header_gap is the next scanned start minus the current start within one record. Split trials compare metadata before width checks. Qin gap_histogram [bytes,count], gap_exceptions [frame,start,bytes]. History histogram [C,T,bytes,count], lag_equal [lag,equal,pairs], m28_equal [L source,L target,equal], Qin links [source,target,counter step]. No user or terminal association. Null terminal count means unknown. The separate SID test applies only to 60-bit broadcast descriptors.",
             "doppler_note":"Stationary Code 5 ground reference, h=0 m, first-order ECEF. CFO includes frequency errors. H3 centers within 1 mm are candidates only. Arc checks exclude incomplete bodies and remove a fitted constant and linear drift. No terminal fix.",
             "grid":{"body":"slots 2..301 inclusive, k=-512..511, 1004 data positions per slot",
             "geometry":"r=1004*(s-2)+q, first and last inclusive, stop exclusive",
@@ -794,7 +794,7 @@ fn main() -> anyhow::Result<()> {
             "edge":"separate from replay counts, Legacy leading PSS incomplete, UT last body truncated",
             "signal_ends":"Legacy onset by Eq. 17, nu=[0.01,0.02,0.04], fixed point (1+i)/sqrt(2)",
             "periodic":"UT E067 signed period 60, independent phase test before refinement",
-            "iq":"v7.bin interleaved little-endian f32 I/Q, states in order followed by edge, observed pairs each"},
+            "iq":"v8.bin interleaved little-endian f32 I/Q, states in order followed by edge, observed pairs each"},
             "virtual_lanes":if captures.len()==2 {(0..8).map(|i|{
                 let(c,ms)=replay::cursor(&captures,i,0.);
                 serde_json::json!({"lane":i+1,"source":c.profile.spec().0,"offset_ms":ms,"period_ms":c.duration_ms})

@@ -9,6 +9,7 @@ pub struct Evidence {
     pub shared13: Option<BroadcastCheck>,
     pub blocks: Vec<Block>,
     pub links: Vec<Link>,
+    pub split_trials: Vec<SplitTrial>,
     pub terminal_id: Option<String>,
     pub terminal_count: Option<usize>,
 }
@@ -43,6 +44,8 @@ impl Budget {
 pub struct Segment {
     pub start: usize,
     pub length: usize,
+    pub descriptor: Option<u16>,
+    pub next_header_gap: Option<usize>,
     pub partial_start: bool,
     pub partial_end: bool,
     pub class: Option<usize>,
@@ -52,6 +55,8 @@ pub struct Segment {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Block {
     pub parts: Vec<Segment>,
+    pub scanned_starts: Vec<usize>,
+    pub shifted_hits: usize,
     pub local_label: Option<usize>,
     pub distinct_labels: usize,
     pub offset: usize,
@@ -117,6 +122,89 @@ impl std::fmt::Debug for Probe {
     }
 }
 
+/// Search only inside the outer record. No child metadata, class, flag,
+/// expected width, sequence filter or search stride enters this pass.
+pub fn scan_headers(record: &[u8]) -> Vec<usize> {
+    record
+        .windows(20)
+        .enumerate()
+        .filter_map(|(i, w)| Header::read(w).map(|_| i))
+        .collect()
+}
+/// LSB-first bit walk, separate from the two-octet reader in records.rs.
+fn descriptor(record: &[u8], index: usize) -> Option<u16> {
+    let start = 20 + 12 * index;
+    let mut result = 0;
+    for k in 0..12 {
+        let pos = start + k;
+        result |= u16::from((record.get(pos / 8)? >> (pos % 8)) & 1) << k;
+    }
+    Some(result)
+}
+impl Block {
+    pub fn whole(&self) -> impl Iterator<Item = &Segment> {
+        self.parts
+            .iter()
+            .filter(|s| !s.partial_start && !s.partial_end)
+    }
+    pub fn exact_gaps(&self) -> usize {
+        self.whole()
+            .filter(|s| s.next_header_gap == Some(s.length))
+            .count()
+    }
+    pub fn measured_gaps(&self) -> usize {
+        self.whole().filter(|s| s.next_header_gap.is_some()).count()
+    }
+    pub fn verified_descriptors(&self) -> usize {
+        self.parts
+            .iter()
+            .enumerate()
+            .filter(|(i, s)| {
+                s.descriptor.is_some_and(|d| {
+                    usize::from(d >> 1) == s.length && (d & 1 == 1) == (*i + 1 == self.parts.len())
+                })
+            })
+            .count()
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct SplitTrial {
+    pub from_counter: u64,
+    pub from_offset: usize,
+    pub to_offset: usize,
+    pub tail: usize,
+    pub head: usize,
+    pub next_whole: usize,
+    pub sequence_and_key: bool,
+    pub outer_increment: bool,
+    pub bilateral: Option<bool>,
+    pub length_free_match: bool,
+    pub sum_matches_next: bool,
+}
+fn trial(a: &Probe, b: &Probe, prior: u64) -> Option<SplitTrial> {
+    let (tail, left) = a.tail?;
+    let (head, next_whole, right) = b.head?;
+    let sequence_and_key = right.follows(left);
+    let outer_increment = b.outer == a.outer.wrapping_add(1);
+    let bilateral = a
+        .last
+        .map(|prev| prev.predicts(left, 1) && right.predicts(left, -1));
+    let length_free_match = sequence_and_key && outer_increment && bilateral == Some(true);
+    Some(SplitTrial {
+        from_counter: prior,
+        from_offset: a.offset,
+        to_offset: b.offset,
+        tail,
+        head,
+        next_whole,
+        sequence_and_key,
+        outer_increment,
+        bilateral,
+        length_free_match,
+        sum_matches_next: tail + head == next_whole,
+    })
+}
 pub(crate) fn inspect(
     records: &[Record],
     bytes: &[u8],
@@ -135,6 +223,20 @@ pub(crate) fn inspect(
             budget.unclassified += r.stop - r.start;
             continue;
         }
+        let record = &bytes[r.start..r.stop];
+        let scanned_starts: Vec<_> = scan_headers(record)
+            .into_iter()
+            .map(|v| v + r.start)
+            .collect();
+        let shifted_hits = r
+            .child_starts
+            .iter()
+            .filter(|&&pos| {
+                scanned_starts
+                    .iter()
+                    .any(|&p| matches!(pos.abs_diff(p), 1 | 2))
+            })
+            .count();
         let partial_start = r.first_length_low_nibble & 4 != 0;
         let partial_end = r.first_length_low_nibble & 8 != 0;
         let n = r.child_lengths.len();
@@ -177,7 +279,14 @@ pub(crate) fn inspect(
                 } else {
                     None
                 };
+                let next_header_gap = scanned_starts
+                    .binary_search(&start)
+                    .ok()
+                    .and_then(|pos| scanned_starts.get(pos + 1))
+                    .map(|next| next - start);
                 Segment {
+                    descriptor: descriptor(record, i),
+                    next_header_gap,
                     start,
                     length,
                     partial_start: left,
@@ -189,6 +298,8 @@ pub(crate) fn inspect(
             })
             .collect();
         blocks.push(Block {
+            scanned_starts,
+            shifted_hits,
             parts,
             local_label: None,
             distinct_labels,
@@ -231,6 +342,7 @@ pub(crate) fn inspect(
             shared13: None,
             blocks,
             links: vec![],
+            split_trials: vec![],
             terminal_id: None,
             terminal_count: None,
         },
@@ -321,6 +433,13 @@ pub(crate) fn finish<'a>(frames: impl Iterator<Item = &'a mut Frame>) {
                 for (epoch, n, sat, p) in &previous {
                     if t.anchor_gps_s == *epoch
                         && frame.id == *sat
+                        && *n < t.counter
+                        && let Some(test) = trial(p, &b, *n)
+                    {
+                        report.split_trials.push(test);
+                    }
+                    if t.anchor_gps_s == *epoch
+                        && frame.id == *sat
                         && t.counter.checked_sub(*n) == Some(4)
                     {
                         report.links.extend(compare(p, &b, *n));
@@ -357,6 +476,8 @@ pub struct Qin {
     pub rows: Vec<AllocationRow>,
     pub full: usize,
     pub eligible: usize,
+    pub gap_histogram: Vec<[usize; 2]>,
+    pub gap_exceptions: Vec<[usize; 3]>,
     pub headers: usize,
     pub steps: usize,
     /// [source archive frame, target archive frame, broadcast counter delta].
@@ -392,6 +513,53 @@ pub fn history() -> &'static History {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn scan_is_not_locked_to_one_width_or_stride() {
+        let mut data = vec![0u8; 391];
+        for x in [7, 87, 195, 371] {
+            data[x] = 16;
+            data[x + 18..x + 20].copy_from_slice(&[255, 208]);
+        }
+        assert_eq!(scan_headers(&data), [7, 87, 195, 371]);
+        // Damage a marker: keep the observed longer gap, never insert a missing header.
+        data[87] = 0;
+        assert_eq!(scan_headers(&data), [7, 195, 371]);
+        assert_eq!(scan_headers(&data[..390]), [7, 195]);
+    }
+    #[test]
+    fn match_before_consulting_lengths() {
+        let header = |seq: u16| {
+            let mut raw = [0; 20];
+            raw[0] = 16;
+            raw[6..8].copy_from_slice(&seq.to_be_bytes());
+            raw[18..].copy_from_slice(&[255, 208]);
+            Header::read(&raw).unwrap()
+        };
+        let a = Probe {
+            offset: 0,
+            outer: 255,
+            whole: vec![],
+            first: None,
+            last: Some(header(65534)),
+            head: None,
+            tail: Some((37, header(65535))),
+        };
+        let mut b = Probe {
+            offset: 0,
+            outer: 0,
+            whole: vec![],
+            first: None,
+            last: None,
+            head: Some((88, 204, header(0))),
+            tail: None,
+        };
+        let t = trial(&a, &b, 7).unwrap();
+        assert!(t.length_free_match && !t.sum_matches_next);
+        assert!(compare(&a, &b, 7).is_empty());
+        b.head = Some((167, 204, header(1)));
+        let t = trial(&a, &b, 7).unwrap();
+        assert!(!t.length_free_match && t.sum_matches_next);
+    }
     #[test]
     fn controls_require_length_pattern_and_order() {
         let h = Header {

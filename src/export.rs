@@ -488,7 +488,29 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
                     }
                 )?;
             }
-            s.push_str("<div class='wrap'><table><tr><th>记录偏移</th><th>子段</th><th>范围 B</th><th>长度 B</th><th>类别 C / 标签 T</th><th>序号步进</th></tr>");
+            for t in &a.split_trials {
+                write!(
+                    s,
+                    "<p>F {} → {}　长度以外的条件{}　{} + {} = {} B　与后继完整段长度{}。</p>",
+                    t.from_counter,
+                    p.clock.counter,
+                    if t.length_free_match {
+                        "通过"
+                    } else {
+                        "未通过"
+                    },
+                    t.tail,
+                    t.head,
+                    t.tail + t.head,
+                    if t.sum_matches_next {
+                        "相符"
+                    } else {
+                        "不符"
+                    }
+                )?;
+            }
+            s.push_str("<p>描述符按 12 位小端位序复读。去掉最低位后取长度。头间距为同记录内下一个可见头的偏移差，无后继时留空。</p>");
+            s.push_str("<div class='wrap'><table><tr><th>记录偏移</th><th>子段</th><th>范围 B</th><th>长度 B</th><th>描述符</th><th>头间距 B</th><th>类别 C / 标签 T</th><th>序号步进</th></tr>");
             for block in &a.blocks {
                 for (j, p) in block.parts.iter().enumerate() {
                     let group = if p.partial_start {
@@ -502,13 +524,15 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
                     };
                     write!(
                         s,
-                        "<tr data-m28='{}'><td>{}</td><td>{}</td><td>[{}, {})</td><td>{}</td><td>{group}</td><td>{}</td></tr>",
+                        "<tr data-m28='{}'><td>{}</td><td>{}</td><td>[{}, {})</td><td>{}</td><td>{}</td><td>{}</td><td>{group}</td><td>{}</td></tr>",
                         p.start,
                         block.offset,
                         j + 1,
                         p.start,
                         p.start + p.length,
                         p.length,
+                        p.descriptor.map_or("—".into(), |n| format!("0x{n:03X}")),
+                        p.next_header_gap.map_or("—".into(), |n| n.to_string()),
                         match p.step {
                             Some(true) => "+1",
                             Some(false) => "未通过",
@@ -589,7 +613,58 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
     s.push_str("</article>");
     Ok(())
 }
-fn history(out: &mut String) -> Result<()> {
+fn width_audit(out: &mut String, cs: &[Capture]) -> Result<()> {
+    for c in cs {
+        if c.profile != starlink_sim::Profile::Legacy {
+            continue;
+        }
+        out.push_str("<h3>分片长度核对 · 西电 480 MS/s</h3><p>金色为首尾分片，完整长度包含 20 字节头。扫描仅使用 B8 外层边界，逐字节查找子段头。相邻头间距与描述符分开计算。C 编号由完整子段确定。</p><div class='wrap'><table><tr><th>帧</th><th>记录</th><th>首片 B</th><th>完整长度 B × 次数</th><th>尾片 B</th><th>头间距一致 / 完整数</th><th>入向接续 B</th></tr>");
+        for (i, f) in c.atlas().enumerate() {
+            let name = title(c.profile, i);
+            for m in f
+                .ofdm
+                .allocations
+                .iter()
+                .filter_map(|a| a.layout.m28.as_ref())
+            {
+                for b in m.blocks.iter().filter(|b| b.partial_start && b.partial_end) {
+                    let mut counts = std::collections::BTreeMap::new();
+                    for p in b.whole() {
+                        *counts.entry(p.length).or_insert(0usize) += 1;
+                    }
+                    let lengths = counts
+                        .iter()
+                        .map(|(len, n)| format!("{len} × {n}"))
+                        .collect::<Vec<_>>()
+                        .join(" · ");
+                    let matched = m
+                        .split_trials
+                        .iter()
+                        .filter(|t| t.to_offset == b.offset && t.length_free_match)
+                        .map(|t| format!("{} + {} = {}", t.tail, t.head, t.tail + t.head))
+                        .collect::<Vec<_>>();
+                    let incoming = if matched.is_empty() {
+                        "未配对".into()
+                    } else {
+                        matched.join(" / ")
+                    };
+                    write!(
+                        out,
+                        "<tr data-split='{name}'><td><a href='#{name}'>{name}</a></td><td>B8 @ {}</td><td><strong>{}</strong></td><td>{lengths}</td><td><strong>{}</strong></td><td>{} / {}</td><td>{incoming}</td></tr>",
+                        b.offset,
+                        b.parts[0].length,
+                        b.parts.last().unwrap().length,
+                        b.exact_gaps(),
+                        b.whole().count()
+                    )?;
+                }
+            }
+        }
+        out.push_str("</table></div><p>接续按同星、时钟锚、时间方向、内外序号和双侧头预测筛选。两片长度之和在筛选后计算。无前驱或后继时保留残片。</p>");
+    }
+    Ok(())
+}
+fn history(out: &mut String, cs: &[Capture]) -> Result<()> {
     let h = starlink_sim::m28::history();
     let q = &h.qin;
     let l = &h.legacy;
@@ -598,6 +673,7 @@ fn history(out: &mut String) -> Result<()> {
         "<section id='m28'><h2>M28 区域分析</h2><p>西电 480 MS/s 实测　{} 个完整子段，{} 次跨帧分片通过双侧头部核对。C 是五字节分组键，T 是双字节标签。两组均按首次出现独立编号。<strong>设备数量及终端对应关系未知。</strong></p>",
         l.whole, l.bilateral
     )?;
+    width_audit(out, cs)?;
     out.push_str("<details><summary>西电 · 四帧对照与长度统计</summary><div class='wrap'><table><tr><th>分组</th><th>标签</th><th>长度 B</th><th>完整子段</th></tr>");
     for [c, t, n, k] in &l.histogram {
         write!(
@@ -632,6 +708,15 @@ fn history(out: &mut String) -> Result<()> {
         q.steps,
         q.lag4()
     )?;
+    for [gap, n] in &q.gap_histogram {
+        write!(out, "<code>头间距 {gap} B × {n}　</code>")?;
+    }
+    for [frame, offset, width] in &q.gap_exceptions {
+        write!(
+            out,
+            "<p>非众数间距　档案帧 {frame}　偏移 {offset} B　实测 {width} B</p>"
+        )?;
+    }
     out.push_str("<div class='wrap'><table><tr><th>档案帧</th><th>资源 [起, 止)</th><th>码字</th><th>容量 B</th><th>CRC24 目录 B</th><th>记录</th><th>零尾 B</th><th>内部子段</th><th>接自档案帧 / 帧号差</th></tr>");
     for r in &q.rows {
         let incoming = q
@@ -691,7 +776,7 @@ pub fn export(path: &Path, cs: &[Capture]) -> Result<()> {
         }
         out.push_str("</nav>");
     }
-    history(&mut out)?;
+    history(&mut out, cs)?;
     for c in cs.iter().rev() {
         for (i, f) in c.atlas().enumerate() {
             page(

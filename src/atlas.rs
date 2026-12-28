@@ -1008,6 +1008,218 @@ fn pager(d: &Canvas, page: usize, pages: usize) {
     }
     d.mid(1488., 978., 21., FG, format!("{} / {pages}", page + 1));
 }
+fn fragment_lengths(d: &Canvas, f: &Frame, m: &starlink_sim::m28::Evidence, pages: usize) {
+    let x = 1356.;
+    d.block(1336., 144., 568., 873., PANEL);
+    d.block(x, 162., 7., 30., MINT);
+    d.txt(
+        x + 20.,
+        177.,
+        25.,
+        FG,
+        d.l(
+            "M28   /   分片与完整子段",
+            "M28   /   Fragments and segments",
+            "M28   /   Fragmentos y segmentos",
+        ),
+    );
+    let Some(b) = m.blocks.iter().find(|b| b.partial_start && b.partial_end) else {
+        d.txt(
+            x,
+            242.,
+            20.,
+            DIM,
+            d.l(
+                "未见双端分片记录",
+                "No record with both fragments",
+                "Sin registro con ambos fragmentos",
+            ),
+        );
+        return pager(d, 0, pages);
+    };
+    let label = b.local_class.map_or("—".into(), |c| format!("C{c}"));
+    d.num(
+        x,
+        233.,
+        20.,
+        MINT,
+        format!("F {}    B8 @ {}    {label}", f.ofdm.clock.counter, b.offset),
+    );
+    let first = b.parts.first().unwrap().length;
+    let last = b.parts.last().unwrap().length;
+    let n = b.whole().count();
+    let lo = b.whole().map(|p| p.length).min().unwrap_or_default();
+    let hi = b.whole().map(|p| p.length).max().unwrap_or_default();
+    let width = if n == 0 {
+        "—".into()
+    } else if lo == hi {
+        format!("{hi}")
+    } else {
+        format!("{lo}–{hi}")
+    };
+    let scale = first.max(hi).max(last).max(1);
+    for (i, (name, bytes, value, color)) in [
+        (
+            d.l("首片", "Leading fragment", "Fragmento inicial"),
+            first,
+            format!("{first} B"),
+            GOLD,
+        ),
+        (
+            d.l("完整子段", "Whole segments", "Segmentos completos"),
+            hi,
+            format!("{width} B  × {n}"),
+            MINT,
+        ),
+        (
+            d.l("尾片", "Trailing fragment", "Fragmento final"),
+            last,
+            format!("{last} B"),
+            GOLD,
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let y = 283. + 78. * i as f32;
+        d.txt(x, y, 20., FG, name);
+        d.num(x + 287., y, 21., color, value);
+        d.block(x, y + 24., 528., 11., PLOT);
+        d.block(x, y + 24., 528. * bytes as f32 / scale as f32, 11., color);
+    }
+    d.txt(
+        x,
+        502.,
+        18.,
+        DIM,
+        d.l(
+            "按单段长度绘制。完整子段包含 20 B 头。",
+            "Per segment, including the 20 B header if whole.",
+            "Por segmento. Los completos incluyen 20 B.",
+        ),
+    );
+    d.line(x, 535., 1884., 535., 1., GRID);
+    d.txt(
+        x,
+        574.,
+        21.,
+        MINT,
+        d.l(
+            "长度复核   /   逐字节扫描",
+            "Length audit   /   Byte scan",
+            "Verificación por barrido de bytes",
+        ),
+    );
+    for (i, (name, num)) in [
+        (
+            d.l(
+                "逐位复读描述符",
+                "Bitwise descriptors",
+                "Descriptores bit a bit",
+            ),
+            format!("{} / {}", b.verified_descriptors(), b.segments),
+        ),
+        (
+            d.l(
+                "头间距与完整长度一致",
+                "Matching gaps / whole",
+                "Coinciden / completos",
+            ),
+            format!("{} / {n}", b.exact_gaps()),
+        ),
+        (
+            d.l(
+                "错移 ±1、±2 B 命中",
+                "Hits at ±1, ±2 bytes",
+                "Aciertos a ±1, ±2 bytes",
+            ),
+            b.shifted_hits.to_string(),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let y = 622. + 43. * i as f32;
+        d.txt(x, y, 19., DIM, name);
+        d.num(x + 371., y, 20., FG, num)
+    }
+    if let Some(p) = b.whole().find(|p| p.next_header_gap.is_some())
+        && let Some(g) = p.next_header_gap
+    {
+        d.block(x, 745., 528., 48., PLOT);
+        d.num(
+            x + 10.,
+            769.,
+            19.,
+            if g == p.length { MINT } else { GOLD },
+            format!("{} − {} = {g} B", p.start + g, p.start),
+        );
+    }
+    d.txt(
+        x,
+        834.,
+        19.,
+        DIM,
+        d.l(
+            "不按长度筛选的入向接续",
+            "Incoming matches without a size filter",
+            "Enlaces entrantes sin filtrar el tamaño",
+        ),
+    );
+    let mut matched = m
+        .split_trials
+        .iter()
+        .filter(|t| t.to_offset == b.offset && t.length_free_match);
+    match (matched.next(), matched.next()) {
+        (Some(t), None) => d.num(
+            x,
+            881.,
+            20.,
+            GOLD,
+            format!(
+                "F {}   {} + {} = {} B",
+                t.from_counter,
+                t.tail,
+                t.head,
+                t.tail + t.head
+            ),
+        ),
+        (None, _) => d.txt(
+            x,
+            881.,
+            20.,
+            GOLD,
+            d.l(
+                "首片缺少已核实的前序尾片",
+                "No verified preceding fragment",
+                "Sin fragmento previo verificado",
+            ),
+        ),
+        _ => d.txt(
+            x,
+            881.,
+            20.,
+            GOLD,
+            d.l(
+                "有多个候选，无法唯一判定",
+                "Multiple candidates",
+                "Varios candidatos",
+            ),
+        ),
+    }
+    d.txt(
+        x,
+        925.,
+        17.,
+        DIM,
+        d.l(
+            "C 编号来自完整头。分片按所在记录单列。",
+            "C groups whole headers. Fragments shown separately.",
+            "C agrupa cabeceras. Fragmentos por separado.",
+        ),
+    );
+    pager(d, 0, pages)
+}
 fn m28_analysis(
     d: &Canvas,
     f: &Frame,
@@ -1019,7 +1231,7 @@ fn m28_analysis(
     let x = 1356.;
     d.block(1336., 144., 568., 873., PANEL);
     d.block(x, 162., 7., 30., MINT);
-    let title = if page == 0 {
+    let title = if page == 1 {
         d.l(
             "M28   /   区域字节分布",
             "M28   /   Allocation bytes",
@@ -1033,7 +1245,7 @@ fn m28_analysis(
         )
     };
     d.txt(x + 20., 177., 25., FG, title);
-    if page == 0 {
+    if page == 1 {
         let b = &m.budget;
         let sum = b.total();
         d.num(
@@ -1277,17 +1489,13 @@ fn m28_analysis(
                 "Qin es un archivo aparte de la reproducción.",
             ),
         );
-        d.txt(
-            x,
-            925.,
-            18.,
-            GOLD,
-            d.l(
-                "四帧间隔只适用于本次西电样本。",
-                "Four frames is not a universal interval.",
-                "El intervalo de cuatro tramas no es general.",
-            ),
-        );
+        let widths = q
+            .gap_histogram
+            .iter()
+            .map(|[n, k]| format!("{n} B × {k}"))
+            .collect::<Vec<_>>()
+            .join("    ");
+        d.num(x, 925., 19., GOLD, format!("Qin     {widths}"));
     }
     pager(d, page, pages)
 }
@@ -1447,7 +1655,7 @@ fn m28_page(d: &Canvas, f: &Frame, ev: &starlink_sim::m28::Evidence, pages: usiz
             "Una secuencia no identifica al usuario.",
         ),
     );
-    pager(d, 1, pages);
+    pager(d, 2, pages);
 }
 fn show_records(
     d: &Canvas,
@@ -1634,13 +1842,16 @@ fn show_records(
     d.txt(x + 10., 467., 19., DIM, d.l("层级", "Level", "Nivel"));
     d.num(x + 176., 467., 19., DIM, "[start, stop)");
     d.num(x + 448., 467., 19., DIM, "bytes");
-    let intro = 3 * usize::from(l.m28.is_some());
+    let intro = 4 * usize::from(l.m28.is_some());
     let pages = rows.len().div_ceil(10).max(1) + intro;
     *page = ((*page).min(pages - 1) as i32 + step).rem_euclid(pages as i32) as usize;
     if *page < intro
         && let Some(m) = &l.m28
     {
-        if *page == 1 {
+        if *page == 0 {
+            return fragment_lengths(d, f, m, pages);
+        }
+        if *page == 2 {
             return m28_page(d, f, m, pages);
         }
         return m28_analysis(d, f, l, *page, pages);

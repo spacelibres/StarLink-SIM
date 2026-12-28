@@ -481,6 +481,11 @@ fn reference_doppler() {
 #[ignore = "requires both pinned IQ files"]
 fn m28_header_evidence() {
     let mut totals = [0; 4];
+    let mut split_rows = vec![];
+    let mut matches = vec![];
+    let mut trials = 0;
+    let mut gaps = 0;
+    let mut descriptors = 0;
     let mut census = std::collections::BTreeMap::new();
     let mut blocks = vec![];
     let mut links = vec![];
@@ -526,6 +531,23 @@ fn m28_header_evidence() {
                 assert_eq!(check.changed_from_previous_frame, Some(true));
                 for (b, r) in e.blocks.iter().zip(&a.layout.records) {
                     assert_eq!(b.parts.len(), r.child_lengths.len());
+                    assert_eq!(b.shifted_hits, 0);
+                    assert_eq!(b.verified_descriptors(), b.parts.len());
+                    descriptors += b.verified_descriptors();
+                    assert_eq!(b.exact_gaps(), b.measured_gaps());
+                    gaps += b.exact_gaps();
+                    if b.local_class == Some(2) {
+                        assert_eq!(b.scanned_starts, r.child_starts[1..]);
+                        assert!(b.whole().all(
+                            |p| p.descriptor == Some(0xa48) && p.next_header_gap == Some(1316)
+                        ));
+                        split_rows.push((
+                            i,
+                            b.parts[0].length,
+                            b.exact_gaps(),
+                            b.parts.last().unwrap().length,
+                        ));
+                    }
                     for (j, s) in b.parts.iter().enumerate() {
                         assert_eq!((s.start, s.length), (r.child_starts[j], r.child_lengths[j]));
                         if s.partial_start || s.partial_end {
@@ -548,6 +570,11 @@ fn m28_header_evidence() {
                     assert_eq!(b.adjacent_steps + 1, b.matching_headers);
                     blocks.push((i, b.offset, b.local_class.unwrap(), b.matching_headers));
                 }
+                trials += e.split_trials.len();
+                for t in e.split_trials.iter().filter(|t| t.length_free_match) {
+                    matches.push((t.tail, t.head));
+                    assert!(t.sum_matches_next);
+                }
                 for l in &e.links {
                     assert!(l.outer_increment);
                     assert_eq!(l.bilateral_header_match, l.split_lengths.map(|_| true));
@@ -558,6 +585,17 @@ fn m28_header_evidence() {
         }
     }
     assert_eq!(totals, [279, 3260, 201999, 6142]);
+    assert_eq!((descriptors, gaps, trials), (171, 159, 6));
+    assert_eq!(matches, [(496, 820), (773, 543), (576, 740)]);
+    assert_eq!(
+        split_rows,
+        [
+            (2, 1241, 41, 496),
+            (6, 820, 40, 773),
+            (10, 543, 34, 576),
+            (14, 740, 39, 953)
+        ]
+    );
     assert_eq!(
         census
             .into_iter()
@@ -597,6 +635,8 @@ fn archive_separates_replay_from_qin() {
     assert_eq!((q.rows.len(), q.full, q.words()), (67, 23, 1088));
     assert_eq!((q.headers, q.steps, q.eligible), (738, 694, 44));
     assert_eq!((q.links.len(), q.lag4()), (27, 16));
+    assert_eq!(q.gap_histogram, [[1106, 1], [1518, 693]]);
+    assert_eq!(q.gap_exceptions, [[553, 39823, 1106]]);
     assert_eq!(
         q.rows.iter().filter_map(|r| r.interior).sum::<usize>(),
         q.steps

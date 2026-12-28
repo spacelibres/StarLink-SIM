@@ -82,6 +82,23 @@
   "qin": {
     "eligible": 44,
     "full": 23,
+    "gap_exceptions": [
+      [
+        553,
+        39823,
+        1106
+      ]
+    ],
+    "gap_histogram": [
+      [
+        1106,
+        1
+      ],
+      [
+        1518,
+        693
+      ]
+    ],
     "headers": 738,
     "links": [
       [

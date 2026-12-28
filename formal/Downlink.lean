@@ -175,4 +175,13 @@ theorem m28_split_conservation (outer n body a b other width : ℕ)
 theorem m28_observed_partition :
     279 + 20 * 163 + 201999 + 6142 = (189 : ℕ) * 1120 := by decide
 
+-- Removing the last-descriptor flag preserves the full length field.
+theorem m28_length_flag (width flag : ℕ) (bound : flag < 2) :
+    (2 * width + flag) / 2 = width := by
+  rw [Nat.add_comm, Nat.add_mul_div_left _ _ (by decide : 0 < 2),
+      Nat.div_eq_of_lt bound, Nat.zero_add]
+
+theorem m28_gap_unique (a b n : ℕ) (h : a + n = b) : b - a = n := by
+  rw [← h, Nat.add_sub_cancel_left]
+
 end Downlink

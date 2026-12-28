@@ -180,6 +180,8 @@ fn qin(root: &Path) -> Result<V> {
     let mut rows = vec![];
     let (mut hits, mut steps, mut covered, mut full, mut links) = (0, 0, 0, 0, 0);
     let mut boundaries = BTreeMap::new();
+    let mut gaps = vec![];
+    let mut histogram = BTreeMap::new();
     for a in arr(&sys["allocations"]) {
         let frame = num(&a["frame"]);
         let words = num(&a["words"]);
@@ -215,7 +217,22 @@ fn qin(root: &Path) -> Result<V> {
                     && r.first_length_low_nibble == 14
             );
             let n = r.child_lengths.len();
+            let heads: Vec<_> = starlink_sim::m28::scan_headers(&data[r.start..r.stop])
+                .into_iter()
+                .map(|i| i + r.start)
+                .collect();
             let at = &r.child_starts[1..];
+            ensure!(
+                heads == at,
+                "Qin frame {frame} scan {} expected {}",
+                heads.len(),
+                at.len()
+            );
+            for pair in heads.windows(2) {
+                let width = pair[1] - pair[0];
+                gaps.push([frame, pair[0], width]);
+                *histogram.entry(width).or_insert(0usize) += 1;
+            }
             ensure!(b["independent_header_positions"] == json!(at));
             let seq = |p: usize| u16::from_be_bytes([data[p + 6], data[p + 7]]);
             for (j, &p) in at.iter().enumerate() {
@@ -266,8 +283,15 @@ fn qin(root: &Path) -> Result<V> {
             && links == arr(&audit["joined_children"]).len()
             && links == 27
     );
+    let mode = *histogram
+        .iter()
+        .max_by_key(|(_, n)| **n)
+        .context("no measured gaps")?
+        .0;
+    let exceptions: Vec<_> = gaps.iter().filter(|g| g[2] != mode).collect();
+    ensure!(gaps.len() == steps);
     Ok(
-        json!({"rows":rows,"full":full,"eligible":covered,"headers":hits,"steps":steps,"links":pairs}),
+        json!({"gap_histogram":histogram.into_iter().collect::<Vec<_>>(),"gap_exceptions":exceptions,"rows":rows,"full":full,"eligible":covered,"headers":hits,"steps":steps,"links":pairs}),
     )
 }
 fn main() -> Result<()> {
