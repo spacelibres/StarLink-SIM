@@ -1008,6 +1008,289 @@ fn pager(d: &Canvas, page: usize, pages: usize) {
     }
     d.mid(1488., 978., 21., FG, format!("{} / {pages}", page + 1));
 }
+fn m28_analysis(
+    d: &Canvas,
+    f: &Frame,
+    l: &starlink_sim::records::Layout,
+    page: usize,
+    pages: usize,
+) {
+    let m = l.m28.as_ref().unwrap();
+    let x = 1356.;
+    d.block(1336., 144., 568., 873., PANEL);
+    d.block(x, 162., 7., 30., MINT);
+    let title = if page == 0 {
+        d.l(
+            "M28   /   区域字节分布",
+            "M28   /   Allocation bytes",
+            "M28   /   Distribución de bytes",
+        )
+    } else {
+        d.l(
+            "M28   /   历史实验对照",
+            "M28   /   Archive comparison",
+            "M28   /   Archivo comparativo",
+        )
+    };
+    d.txt(x + 20., 177., 25., FG, title);
+    if page == 0 {
+        let b = &m.budget;
+        let sum = b.total();
+        d.num(
+            x,
+            232.,
+            24.,
+            if sum == l.expected { MINT } else { GOLD },
+            format!("F {}     {sum} / {} B", f.ofdm.clock.counter, l.expected),
+        );
+        let bins = [
+            (
+                d.l("B8 记录头", "B8 headers", "Cabeceras B8"),
+                b.record_headers,
+                CH[1],
+            ),
+            (
+                d.l("完整子段头", "Whole segment headers", "Cabeceras completas"),
+                b.whole_headers,
+                CH[0],
+            ),
+            (
+                d.l(
+                    "完整子段头后字节",
+                    "After whole headers",
+                    "Tras las cabeceras",
+                ),
+                b.whole_remainder,
+                MINT,
+            ),
+            (
+                d.l("首尾分片", "Edge fragments", "Fragmentos"),
+                b.fragments,
+                GOLD,
+            ),
+            (
+                d.l(
+                    "目录、填充、未分类",
+                    "Directory, padding, other",
+                    "Directorio, relleno y otros",
+                ),
+                b.directory + b.padding + b.unclassified,
+                DIM,
+            ),
+        ];
+        let mut pos = 0.;
+        for (i, (name, n, color)) in bins.into_iter().enumerate() {
+            let w = 528. * n as f32 / sum.max(1) as f32;
+            if n != 0 {
+                d.block(x + pos, 271., w, 15., color);
+            }
+            pos += w;
+            let y = 325. + 42. * i as f32;
+            d.block(x, y - 6., 12., 12., color);
+            d.txt(x + 25., y, 19., FG, name);
+            d.num(
+                x + 293.,
+                y,
+                19.,
+                color,
+                format!("{n:>6} B  {:>6.2}%", 100. * n as f64 / sum.max(1) as f64),
+            );
+        }
+        d.line(x, 531., 1884., 531., 1., GRID);
+        d.txt(
+            x,
+            569.,
+            20.,
+            MINT,
+            d.l(
+                "完整子段   /   五字节键 C 与双字节标签 T",
+                "Whole segments   /   5 B key C, 2 B tag T",
+                "Segmentos   /   Clave C (5 B), etiqueta T (2 B)",
+            ),
+        );
+        d.block(x, 599., 528., 39., PLOT);
+        for (i, name) in [
+            d.l("记录偏移", "Offset", "Inicio"),
+            "C / T",
+            d.l("数量", "Count", "Total"),
+            d.l("长度 B", "Bytes", "Bytes"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            d.txt(x + [9., 138., 270., 370.][i], 618., 18., DIM, name)
+        }
+        for (i, block) in m.blocks.iter().enumerate() {
+            let y = 670. + i as f32 * 42.;
+            let mut lengths = block
+                .parts
+                .iter()
+                .filter(|p| p.class.is_some())
+                .map(|p| p.length);
+            let range = lengths
+                .next()
+                .map(|first| {
+                    let (a, b) = lengths.fold((first, first), |(a, b), n| (a.min(n), b.max(n)));
+                    if a == b {
+                        a.to_string()
+                    } else {
+                        format!("{a}–{b}")
+                    }
+                })
+                .unwrap_or_else(|| "—".into());
+            let pair = block
+                .local_class
+                .zip(block.local_label)
+                .map_or("—".into(), |(c, t)| format!("C{c} / T{t}"));
+            for (j, v) in [
+                block.offset.to_string(),
+                pair,
+                block.matching_headers.to_string(),
+                range,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                d.num(
+                    x + [9., 138., 270., 370.][j],
+                    y,
+                    20.,
+                    if j == 1 { MINT } else { FG },
+                    v,
+                )
+            }
+        }
+        d.line(x, 798., 1884., 798., 1., GRID);
+        let shared = m.shared13.as_ref().map(|s| s.copies).unwrap_or(0);
+        d.num(
+            x,
+            838.,
+            19.,
+            FG,
+            format!("E414    13 bit    {shared} / 4     ·    Code 5"),
+        );
+        d.txt(
+            x,
+            881.,
+            18.,
+            GOLD,
+            d.l(
+                "C、T 分开编号，无法据此确定设备数量。",
+                "C and T do not establish a device count.",
+                "C y T no determinan cuántos equipos hay.",
+            ),
+        );
+        d.txt(
+            x,
+            922.,
+            18.,
+            DIM,
+            d.l(
+                "翻页查看接续、历史样本和逐段范围。",
+                "Next pages show links, archive and byte spans.",
+                "Avance para ver enlaces, archivo y rangos.",
+            ),
+        );
+    } else {
+        let h = starlink_sim::m28::history();
+        let q = &h.qin;
+        let a = &h.legacy;
+        d.num(x, 234., 22., MINT, "480 MS/s    ·    E408 / E414 / E431");
+        d.txt(
+            x,
+            282.,
+            19.,
+            DIM,
+            d.l(
+                "完整子段按 C、T 和字节长度归组",
+                "Groups by C, T and byte length",
+                "Grupos por C, T y longitud en bytes",
+            ),
+        );
+        for (i, [c, t, n, k]) in a.histogram.iter().enumerate() {
+            let y = 326. + 34. * i as f32;
+            if i % 2 == 0 {
+                d.block(x, y - 16., 528., 32., PLOT);
+            }
+            d.num(
+                x + 12.,
+                y,
+                19.,
+                FG,
+                format!("C{c}   T{t}        {n:>4} B      × {k:>3}"),
+            );
+        }
+        d.txt(
+            x,
+            591.,
+            18.,
+            GOLD,
+            d.l(
+                "三次分片接续时，广播共享值都发生了变化。",
+                "Broadcast value changed at all three joins.",
+                "El valor cambió en las tres uniones.",
+            ),
+        );
+        d.line(x, 624., 1884., 624., 1., GRID);
+        d.num(x, 667., 22., MINT, "Qin    ·    E350");
+        for (i, (k, v)) in [
+            (
+                d.l(
+                    "分配数 / 码字数",
+                    "Allocations / words",
+                    "Asignaciones / bloques",
+                ),
+                format!("{} / {}", q.rows.len(), q.words()),
+            ),
+            (
+                d.l(
+                    "头部起点 / 序号步进",
+                    "Headers / steps",
+                    "Cabeceras / pasos",
+                ),
+                format!("{} / {}", q.headers, q.steps),
+            ),
+            (
+                d.l(
+                    "相隔四帧 / 全部接续",
+                    "4-frame / all joins",
+                    "A 4 tramas / uniones",
+                ),
+                format!("{} / {}", q.lag4(), q.links.len()),
+            ),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let y = 725. + i as f32 * 47.;
+            d.txt(x, y, 20., FG, k);
+            d.num(x + 340., y, 20., MINT, v);
+        }
+        d.txt(
+            x,
+            883.,
+            18.,
+            DIM,
+            d.l(
+                "Qin 为历史系统字节复核，未计入回放帧。",
+                "Qin is an archive, excluded from replay.",
+                "Qin es un archivo aparte de la reproducción.",
+            ),
+        );
+        d.txt(
+            x,
+            925.,
+            18.,
+            GOLD,
+            d.l(
+                "四帧间隔只适用于本次西电样本。",
+                "Four frames is not a universal interval.",
+                "El intervalo de cuatro tramas no es general.",
+            ),
+        );
+    }
+    pager(d, page, pages)
+}
 fn m28_page(d: &Canvas, f: &Frame, ev: &starlink_sim::m28::Evidence, pages: usize) {
     let x = 1356.;
     d.block(1336., 144., 568., 873., PANEL);
@@ -1117,7 +1400,15 @@ fn m28_page(d: &Canvas, f: &Frame, ev: &starlink_sim::m28::Evidence, pages: usiz
     }
     for (i, l) in ev.links.iter().enumerate() {
         let why = if let Some([a, b]) = l.split_lengths {
-            format!("{a} + {b} = {} B", a + b)
+            format!(
+                "{a} + {b} = {} B   {}",
+                a + b,
+                if l.bilateral_header_match == Some(true) {
+                    "2/2"
+                } else {
+                    "—"
+                }
+            )
         } else {
             d.l("完整子段", "Whole segments", "Segmentos enteros")
                 .into()
@@ -1140,9 +1431,9 @@ fn m28_page(d: &Canvas, f: &Frame, ev: &starlink_sim::m28::Evidence, pages: usiz
         19.,
         DIM,
         d.l(
-            "同帧广播为 56 位布局，未验证 SID 对应关系。",
-            "56-bit broadcast. No validated SID mapping.",
-            "Difusión de 56 bits. Sin vínculo SID validado.",
+            "2/2 表示左右两侧均预测命中 20 字节头。",
+            "2/2 means both sides predict the 20 B header.",
+            "2/2 indica acierto desde ambos lados (20 B).",
         ),
     );
     d.txt(
@@ -1156,7 +1447,7 @@ fn m28_page(d: &Canvas, f: &Frame, ev: &starlink_sim::m28::Evidence, pages: usiz
             "Una secuencia no identifica al usuario.",
         ),
     );
-    pager(d, 0, pages);
+    pager(d, 1, pages);
 }
 fn show_records(
     d: &Canvas,
@@ -1243,7 +1534,34 @@ fn show_records(
             rec.stop,
         ));
         for (i, (&start, &n)) in rec.child_starts.iter().zip(&rec.child_lengths).enumerate() {
-            rows.push((FG, format!("  #{:02}", i + 1), start, start + n));
+            let segment = l
+                .m28
+                .as_ref()
+                .and_then(|m| m.blocks.iter().find(|b| b.offset == rec.start))
+                .and_then(|b| b.parts.get(i));
+            let (ink, text) = match segment {
+                Some(p) if p.partial_start || p.partial_end => (
+                    GOLD,
+                    format!("#{:02}  {}", i + 1, if p.partial_start { "<" } else { ">" }),
+                ),
+                Some(p) => (
+                    FG,
+                    match p.class.zip(p.label) {
+                        Some((c, t)) => format!(
+                            "#{:02} C{c}T{t}{}",
+                            i + 1,
+                            match p.step {
+                                Some(true) => "+",
+                                Some(false) => "!",
+                                None => "",
+                            }
+                        ),
+                        None => format!("#{:02} ?", i + 1),
+                    },
+                ),
+                None => (FG, format!("  #{:02}", i + 1)),
+            };
+            rows.push((ink, text, start, start + n));
         }
     }
     d.num(x, 320., 20., MINT, format!("CRC24  {dir}"));
@@ -1316,13 +1634,16 @@ fn show_records(
     d.txt(x + 10., 467., 19., DIM, d.l("层级", "Level", "Nivel"));
     d.num(x + 176., 467., 19., DIM, "[start, stop)");
     d.num(x + 448., 467., 19., DIM, "bytes");
-    let intro = usize::from(l.m28.is_some());
+    let intro = 3 * usize::from(l.m28.is_some());
     let pages = rows.len().div_ceil(10).max(1) + intro;
     *page = ((*page).min(pages - 1) as i32 + step).rem_euclid(pages as i32) as usize;
-    if *page == 0
+    if *page < intro
         && let Some(m) = &l.m28
     {
-        return m28_page(d, f, m, pages);
+        if *page == 1 {
+            return m28_page(d, f, m, pages);
+        }
+        return m28_analysis(d, f, l, *page, pages);
     }
     for (i, (c, name, a, b)) in rows.iter().skip(10 * (*page - intro)).take(10).enumerate() {
         let y = 510. + i as f32 * 36.;
@@ -1349,7 +1670,13 @@ fn show_records(
         895.,
         18.,
         DIM,
-        if control {
+        if l.m28.is_some() {
+            d.l(
+                "子段 + 序号加一　< 首片　> 尾片　! 不连续",
+                "+ step   < first   > last   ! discontinuity",
+                "+ paso   < inicio   > fin   ! discontinuidad",
+            )
+        } else if control {
             d.l(
                 "可选条目显示标签和编号。",
                 "Optional rows show tag and ID.",

@@ -165,4 +165,14 @@ theorem class_assignment_ambiguous :
     have h1 : (1 : Fin 3) = 0 := @h 1 0 rfl
     exact (by decide : (1 : Fin 3) ≠ 0) h1
 
+-- Fragment headers are charged to the fragment bin.
+theorem m28_split_conservation (outer n body a b other width : ℕ)
+    (h : a + b = width) :
+    outer + 20*n + body + a + b + other =
+    outer + 20*n + body + width + other := by
+  rw [← h, ← Nat.add_assoc (outer + 20*n + body) a b]
+
+theorem m28_observed_partition :
+    279 + 20 * 163 + 201999 + 6142 = (189 : ℕ) * 1120 := by decide
+
 end Downlink

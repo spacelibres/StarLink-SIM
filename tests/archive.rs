@@ -480,6 +480,8 @@ fn reference_doppler() {
 #[test]
 #[ignore = "requires both pinned IQ files"]
 fn m28_header_evidence() {
+    let mut totals = [0; 4];
+    let mut census = std::collections::BTreeMap::new();
     let mut blocks = vec![];
     let mut links = vec![];
     let mut labels = vec![];
@@ -508,6 +510,33 @@ fn m28_header_evidence() {
                 let e = a.layout.m28.as_ref().unwrap();
                 assert!(e.terminal_id.is_none() && e.terminal_count.is_none());
                 assert_eq!(e.blocks.len(), a.layout.records.len());
+                let budget = &e.budget;
+                assert_eq!(budget.total(), a.words * 1120);
+                assert_eq!(budget.unclassified + budget.directory + budget.padding, 0);
+                for (sum, n) in totals.iter_mut().zip([
+                    budget.record_headers,
+                    budget.whole_headers,
+                    budget.whole_remainder,
+                    budget.fragments,
+                ]) {
+                    *sum += n;
+                }
+                let check = e.shared13.as_ref().unwrap();
+                assert_eq!(check.copies, 4);
+                assert_eq!(check.changed_from_previous_frame, Some(true));
+                for (b, r) in e.blocks.iter().zip(&a.layout.records) {
+                    assert_eq!(b.parts.len(), r.child_lengths.len());
+                    for (j, s) in b.parts.iter().enumerate() {
+                        assert_eq!((s.start, s.length), (r.child_starts[j], r.child_lengths[j]));
+                        if s.partial_start || s.partial_end {
+                            assert!(s.class.is_none() && s.label.is_none() && s.step.is_none())
+                        } else {
+                            *census
+                                .entry((s.class.unwrap(), s.label.unwrap(), s.length))
+                                .or_insert(0usize) += 1;
+                        }
+                    }
+                }
                 for b in &e.blocks {
                     assert_eq!(b.distinct_patterns, 1);
                     assert_eq!(
@@ -521,12 +550,21 @@ fn m28_header_evidence() {
                 }
                 for l in &e.links {
                     assert!(l.outer_increment);
+                    assert_eq!(l.bilateral_header_match, l.split_lengths.map(|_| true));
                     assert_eq!(l.previous_counter + 4, f.ofdm.clock.counter);
                     links.push((i, l.previous_offset, l.offset, l.split_lengths));
                 }
             }
         }
     }
+    assert_eq!(totals, [279, 3260, 201999, 6142]);
+    assert_eq!(
+        census
+            .into_iter()
+            .map(|((c, t, n), k)| [c, t, n, k])
+            .collect::<Vec<_>>(),
+        starlink_sim::m28::history().legacy.histogram
+    );
     assert_eq!(labels, [28, 28, 28, 28, 22, 28, 25, 27, 18, 19]);
     assert_eq!(
         blocks,
@@ -550,4 +588,41 @@ fn m28_header_evidence() {
             (14, 0, 679, Some([576, 740]))
         ]
     );
+}
+
+#[test]
+fn archive_separates_replay_from_qin() {
+    let h = starlink_sim::m28::history();
+    let q = &h.qin;
+    assert_eq!((q.rows.len(), q.full, q.words()), (67, 23, 1088));
+    assert_eq!((q.headers, q.steps, q.eligible), (738, 694, 44));
+    assert_eq!((q.links.len(), q.lag4()), (27, 16));
+    assert_eq!(
+        q.rows.iter().filter_map(|r| r.interior).sum::<usize>(),
+        q.steps
+    );
+    assert_eq!(q.rows.iter().filter(|r| r.padding == 0).count(), q.full);
+    assert_eq!(q.rows.iter().map(|r| r.padding).sum::<usize>(), 32907);
+    assert_eq!(q.rows.iter().map(|r| r.directory).sum::<usize>(), 4296);
+    assert!(
+        q.rows.iter().all(
+            |r| r.stop - r.start == 5462 * r.words && r.directory + r.padding <= 1120 * r.words
+        )
+    );
+    let mut targets = BTreeSet::new();
+    for [src, dst, _] in &q.links {
+        assert!(targets.insert(dst) && src < dst);
+        for id in [src, dst] {
+            assert!(
+                q.rows
+                    .iter()
+                    .any(|r| r.frame == *id && r.interior.is_some())
+            )
+        }
+    }
+    assert_eq!(h.legacy.m28_equal, [[2, 6, 0], [6, 10, 0], [10, 14, 0]]);
+    assert_eq!(h.legacy.lag_equal, [[4, 2, 14], [8, 0, 10]]);
+    let projected: Value =
+        serde_json::from_str(include_str!("../assets/m28-history.json")).unwrap();
+    assert_eq!(json!(h), projected);
 }

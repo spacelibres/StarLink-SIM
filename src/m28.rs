@@ -1,17 +1,59 @@
 //! MCS 28 on the two pinned public recordings.
-//! E380 structural checks only. Do not serialize field values or payloads.
+//! E349 / E380 / E407 / E408 structural checks only. Do not serialize field values or payloads.
 use crate::{Frame, records::Record};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Evidence {
+    pub budget: Budget,
+    pub shared13: Option<BroadcastCheck>,
     pub blocks: Vec<Block>,
     pub links: Vec<Link>,
     pub terminal_id: Option<String>,
     pub terminal_count: Option<usize>,
 }
 #[derive(Debug, Serialize, Deserialize)]
+pub struct BroadcastCheck {
+    pub copies: usize,
+    pub changed_from_previous_frame: Option<bool>,
+}
+/// Mutually exclusive areas. Fragments include any partial headers.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct Budget {
+    pub directory: usize,
+    pub record_headers: usize,
+    pub whole_headers: usize,
+    pub whole_remainder: usize,
+    pub fragments: usize,
+    pub unclassified: usize,
+    pub padding: usize,
+}
+impl Budget {
+    pub fn total(&self) -> usize {
+        self.directory
+            + self.record_headers
+            + self.whole_headers
+            + self.whole_remainder
+            + self.fragments
+            + self.unclassified
+            + self.padding
+    }
+}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Segment {
+    pub start: usize,
+    pub length: usize,
+    pub partial_start: bool,
+    pub partial_end: bool,
+    pub class: Option<usize>,
+    pub label: Option<usize>,
+    pub step: Option<bool>,
+}
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Block {
+    pub parts: Vec<Segment>,
+    pub local_label: Option<usize>,
+    pub distinct_labels: usize,
     pub offset: usize,
     pub segments: usize,
     pub partial_start: bool,
@@ -28,9 +70,11 @@ pub struct Link {
     pub offset: usize,
     pub split_lengths: Option<[usize; 2]>,
     pub outer_increment: bool,
+    pub bilateral_header_match: Option<bool>,
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Header {
+    raw: [u8; 20],
     pattern: [u8; 5],
     seq: u16,
 }
@@ -40,9 +84,18 @@ impl Header {
             return None;
         }
         Some(Self {
+            raw: b[..20].try_into().ok()?,
             pattern: [b[10], b[11], b[14], b[15], b[16]],
             seq: u16::from_be_bytes([b[6], b[7]]),
         })
+    }
+    fn label(self) -> [u8; 2] {
+        [self.raw[4], self.raw[5]]
+    }
+    fn predicts(self, target: Self, delta: i16) -> bool {
+        let mut predicted = self.raw;
+        predicted[6..8].copy_from_slice(&self.seq.wrapping_add_signed(delta).to_be_bytes());
+        predicted == target.raw
     }
     fn follows(self, prior: Self) -> bool {
         self.pattern == prior.pattern && self.seq == prior.seq.wrapping_add(1)
@@ -52,6 +105,7 @@ impl Header {
 pub(crate) struct Probe {
     offset: usize,
     outer: u8,
+    whole: Vec<Option<Header>>,
     first: Option<Header>,
     last: Option<Header>,
     head: Option<(usize, usize, Header)>,
@@ -63,11 +117,22 @@ impl std::fmt::Debug for Probe {
     }
 }
 
-pub(crate) fn inspect(records: &[Record], bytes: &[u8]) -> (Evidence, Vec<Probe>) {
+pub(crate) fn inspect(
+    records: &[Record],
+    bytes: &[u8],
+    directory: usize,
+    padding: usize,
+) -> (Evidence, Vec<Probe>) {
+    let mut budget = Budget {
+        directory,
+        padding,
+        ..Default::default()
+    };
     let mut blocks = vec![];
     let mut probes = vec![];
     for r in records {
         if r.type_hex != "b8" || r.header_padding.unwrap_or(0) != 0 {
+            budget.unclassified += r.stop - r.start;
             continue;
         }
         let partial_start = r.first_length_low_nibble & 4 != 0;
@@ -84,7 +149,49 @@ pub(crate) fn inspect(records: &[Record], bytes: &[u8]) -> (Evidence, Vec<Probe>
         let whole = headers.get(lo..hi).unwrap_or_default();
         let patterns: std::collections::BTreeSet<_> =
             whole.iter().flatten().map(|v| v.pattern).collect();
+        budget.record_headers += r.header_bytes;
+        let distinct_labels = whole
+            .iter()
+            .flatten()
+            .map(|h| h.label())
+            .collect::<std::collections::BTreeSet<_>>()
+            .len();
+        let parts = r
+            .child_starts
+            .iter()
+            .zip(&r.child_lengths)
+            .enumerate()
+            .map(|(i, (&start, &length))| {
+                let left = i == 0 && partial_start;
+                let right = i + 1 == n && partial_end;
+                if left || right {
+                    budget.fragments += length
+                } else if headers[i].is_some() {
+                    budget.whole_headers += 20;
+                    budget.whole_remainder += length - 20
+                } else {
+                    budget.unclassified += length
+                }
+                let step = if i > lo && i < hi {
+                    headers[i - 1].zip(headers[i]).map(|(a, b)| b.follows(a))
+                } else {
+                    None
+                };
+                Segment {
+                    start,
+                    length,
+                    partial_start: left,
+                    partial_end: right,
+                    class: None,
+                    label: None,
+                    step,
+                }
+            })
+            .collect();
         blocks.push(Block {
+            parts,
+            local_label: None,
+            distinct_labels,
             offset: r.start,
             segments: n,
             partial_start,
@@ -111,14 +218,17 @@ pub(crate) fn inspect(records: &[Record], bytes: &[u8]) -> (Evidence, Vec<Probe>
         probes.push(Probe {
             offset: r.start,
             outer: bytes[r.start + 1],
-            first: whole.iter().flatten().next().copied(),
-            last: whole.iter().flatten().next_back().copied(),
+            whole: whole.to_vec(),
+            first: whole.first().copied().flatten(),
+            last: whole.last().copied().flatten(),
             head,
             tail,
         });
     }
     (
         Evidence {
+            budget,
+            shared13: None,
             blocks,
             links: vec![],
             terminal_id: None,
@@ -129,8 +239,9 @@ pub(crate) fn inspect(records: &[Record], bytes: &[u8]) -> (Evidence, Vec<Probe>
 }
 fn compare(a: &Probe, b: &Probe, prior: u64) -> Vec<Link> {
     let mut links = vec![];
-    let mut add = |split_lengths| {
+    let mut add = |split_lengths, bilateral_header_match| {
         links.push(Link {
+            bilateral_header_match,
             previous_counter: prior,
             previous_offset: a.offset,
             offset: b.offset,
@@ -142,31 +253,70 @@ fn compare(a: &Probe, b: &Probe, prior: u64) -> Vec<Link> {
         && tail + head == next
         && right.follows(left)
     {
-        add(Some([tail, head]))
+        let check = a
+            .last
+            .map(|prev| prev.predicts(left, 1) && right.predicts(left, -1));
+        add(Some([tail, head]), check)
     }
     if let (Some(left), Some(right)) = (a.last, b.first)
         && right.follows(left)
     {
-        add(None)
+        add(None, None)
     }
     links
 }
 pub(crate) fn finish<'a>(frames: impl Iterator<Item = &'a mut Frame>) {
     let mut previous: Vec<(u64, u64, u16, Probe)> = vec![];
     let mut classes = std::collections::BTreeMap::new();
+    let mut labels = std::collections::BTreeMap::new();
+    let mut previous_shared = None;
     for frame in frames {
         let t = &frame.ofdm.clock;
+        let shared = frame
+            .control
+            .control_span
+            .as_ref()
+            .and_then(|s| s.optional)
+            .and_then(|entries| {
+                let value = entries[0].1 >> 3;
+                entries.iter().all(|e| e.1 >> 3 == value).then_some(value)
+            });
+        let change = previous_shared.and_then(|(epoch, n, sat, value)| {
+            (epoch == t.anchor_gps_s && t.counter.checked_sub(n) == Some(1) && sat == frame.id)
+                .then(|| shared.map(|v| v != value))
+                .flatten()
+        });
+        previous_shared = shared.map(|v| (t.anchor_gps_s, t.counter, frame.id, v));
         for a in &mut frame.ofdm.allocations {
             let probes = std::mem::take(&mut a.layout.comparisons);
             let Some(report) = &mut a.layout.m28 else {
                 continue;
             };
+            report.shared13 = shared.map(|_| BroadcastCheck {
+                copies: 4,
+                changed_from_previous_frame: change,
+            });
             for (block, b) in report.blocks.iter_mut().zip(probes) {
-                if block.distinct_patterns == 1
-                    && let Some(first) = b.first
+                for (part, h) in block
+                    .parts
+                    .iter_mut()
+                    .filter(|p| !p.partial_start && !p.partial_end)
+                    .zip(&b.whole)
                 {
-                    let id = classes.len() + 1;
-                    block.local_class = Some(*classes.entry(first.pattern).or_insert(id));
+                    if let Some(h) = h {
+                        let id = classes.len() + 1;
+                        part.class = Some(*classes.entry(h.pattern).or_insert(id));
+                        let tag = labels.len() + 1;
+                        part.label = Some(*labels.entry(h.label()).or_insert(tag));
+                        if block.matching_headers == b.whole.len() {
+                            if block.distinct_patterns == 1 {
+                                block.local_class = part.class
+                            }
+                            if block.distinct_labels == 1 {
+                                block.local_label = part.label
+                            }
+                        }
+                    }
                 }
                 for (epoch, n, sat, p) in &previous {
                     if t.anchor_gps_s == *epoch
@@ -182,18 +332,77 @@ pub(crate) fn finish<'a>(frames: impl Iterator<Item = &'a mut Frame>) {
     }
 }
 
+/// Read-only projection produced by examples/m28_archive.rs.
+#[derive(Serialize, Deserialize)]
+pub struct History {
+    pub legacy: Legacy,
+    pub qin: Qin,
+    pub sha256: [String; 8],
+}
+#[derive(Serialize, Deserialize)]
+pub struct Legacy {
+    pub allocations: usize,
+    pub bilateral: usize,
+    pub changes: usize,
+    pub shared13_distinct: usize,
+    pub whole: usize,
+    /// C group, T group, byte length, number of whole segments.
+    pub histogram: Vec<[usize; 4]>,
+    /// [lag, equal, pairs] and [L from, L to, equal].
+    pub lag_equal: Vec<[usize; 3]>,
+    pub m28_equal: Vec<[usize; 3]>,
+}
+#[derive(Serialize, Deserialize)]
+pub struct Qin {
+    pub rows: Vec<AllocationRow>,
+    pub full: usize,
+    pub eligible: usize,
+    pub headers: usize,
+    pub steps: usize,
+    /// [source archive frame, target archive frame, broadcast counter delta].
+    pub links: Vec<[usize; 3]>,
+}
+#[derive(Serialize, Deserialize)]
+pub struct AllocationRow {
+    pub frame: usize,
+    pub start: usize,
+    pub stop: usize,
+    pub words: usize,
+    pub directory: usize,
+    pub records: usize,
+    pub padding: usize,
+    pub interior: Option<usize>,
+}
+impl Qin {
+    pub fn words(&self) -> usize {
+        self.rows.iter().map(|r| r.words).sum()
+    }
+    pub fn lag4(&self) -> usize {
+        self.links.iter().filter(|p| p[2] == 4).count()
+    }
+}
+pub fn history() -> &'static History {
+    static DATA: std::sync::OnceLock<History> = std::sync::OnceLock::new();
+    DATA.get_or_init(|| {
+        serde_json::from_str(include_str!("../assets/m28-history.json"))
+            .expect("versioned E350 projection")
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn controls_require_length_pattern_and_order() {
         let h = Header {
+            raw: [0; 20],
             pattern: [1; 5],
             seq: 65535,
         };
         let next = Header { seq: 0, ..h };
         let prev = Probe {
             offset: 0,
+            whole: vec![],
             outer: 255,
             first: None,
             last: None,
@@ -202,6 +411,7 @@ mod tests {
         };
         let mut cur = Probe {
             offset: 0,
+            whole: vec![],
             outer: 0,
             first: None,
             last: None,
@@ -226,6 +436,39 @@ mod tests {
             cur.head = Some(bad);
             assert!(compare(&prev, &cur, 1).is_empty())
         }
+    }
+    #[test]
+    fn changing_a_label_does_not_force_a_new_class_or_a_sequence_gap() {
+        let mut data = [0; 40];
+        for (i, head) in data.chunks_mut(20).enumerate() {
+            head[0] = 16;
+            head[4] = i as u8;
+            head[6..8].copy_from_slice(&[u16::MAX, 0][i].to_be_bytes());
+            head[18..].copy_from_slice(&[255, 208]);
+        }
+        let a = Header::read(&data[..20]).unwrap();
+        let b = Header::read(&data[20..]).unwrap();
+        assert_ne!(a.label(), b.label());
+        assert!(b.follows(a));
+        assert!(!a.predicts(b, 1));
+        data[24] = 0;
+        let b = Header::read(&data[20..]).unwrap();
+        assert!(a.predicts(b, 1) && b.predicts(a, -1));
+        let r = Record {
+            start: 0,
+            stop: 40,
+            type_hex: "b8".into(),
+            header_bytes: 0,
+            first_length_low_nibble: 0,
+            child_lengths: vec![20, 20],
+            child_starts: vec![0, 20],
+            header_padding: None,
+        };
+        data[24] = 1;
+        let (report, _) = inspect(&[r], &data, 0, 0);
+        assert_eq!(report.blocks[0].distinct_labels, 2);
+        assert_eq!(report.blocks[0].distinct_patterns, 1);
+        assert_eq!(report.blocks[0].adjacent_steps, 1);
     }
     #[test]
     fn incomplete_headers_never_qualify() {

@@ -256,14 +256,14 @@ pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
         format!("{:x}", digest.finalize()) == hash,
         "SHA-256 mismatch {name}"
     );
-    let cache = root.join(format!("{name}.v6.json"));
-    let side = root.join(format!("{name}.v6.bin"));
+    let cache = root.join(format!("{name}.v7.json"));
+    let side = root.join(format!("{name}.v7.bin"));
     let mut edge = None;
     let mut frames = vec![];
     let mut rejected = vec![];
     let expected = match profile {
         Profile::Ut => "e72d13c9a53af54ec1116dbac90cabc19f4b58943be9355fd6522cd1d1ea7c35",
-        Profile::Legacy => "e3d7b45b517d7cf4b4c5547bce50ff97442b5074ca556394a5d741ec93996a5a",
+        Profile::Legacy => "4def878f8b518e72e731a7dfa555c83d12fb078b7834962b4809d5d80e521052",
     };
     let saved = fs::read(&cache).unwrap_or_default();
     let mut fresh = true;

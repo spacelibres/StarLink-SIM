@@ -1,4 +1,4 @@
-//! Self-contained, script-free frame atlas. Data comes only from the IQ grids.
+//! Self-contained, script-free frame atlas. Historical projections are separated from IQ replay.
 use crate::atlas::{color, coords, fmt, title};
 use anyhow::Result;
 use starlink_sim::{
@@ -462,6 +462,62 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
             broadcast_table(s, f, b)?;
         }
         if let Some(a) = &l.m28 {
+            let b = &a.budget;
+            write!(
+                s,
+                "<h3>M28 字节分布</h3><p>B8 记录头 {} B　完整子段头 {} B　完整子段头后 {} B　分片 {} B　目录 {} B　零尾 {} B　未分类 {} B　合计 {} / {} B</p>",
+                b.record_headers,
+                b.whole_headers,
+                b.whole_remainder,
+                b.fragments,
+                b.directory,
+                b.padding,
+                b.unclassified,
+                b.total(),
+                l.expected
+            )?;
+            if let Some(shared) = &a.shared13 {
+                write!(
+                    s,
+                    "<p>Code 5 共享值一致的副本 {} / 4　与前一广播帧相比{}</p>",
+                    shared.copies,
+                    match shared.changed_from_previous_frame {
+                        Some(true) => "变化",
+                        Some(false) => "相同",
+                        None => "无法比较",
+                    }
+                )?;
+            }
+            s.push_str("<div class='wrap'><table><tr><th>记录偏移</th><th>子段</th><th>范围 B</th><th>长度 B</th><th>类别 C / 标签 T</th><th>序号步进</th></tr>");
+            for block in &a.blocks {
+                for (j, p) in block.parts.iter().enumerate() {
+                    let group = if p.partial_start {
+                        "首片".into()
+                    } else if p.partial_end {
+                        "尾片".into()
+                    } else {
+                        p.class
+                            .zip(p.label)
+                            .map_or("未确认".into(), |(c, t)| format!("C{c} / T{t}"))
+                    };
+                    write!(
+                        s,
+                        "<tr data-m28='{}'><td>{}</td><td>{}</td><td>[{}, {})</td><td>{}</td><td>{group}</td><td>{}</td></tr>",
+                        p.start,
+                        block.offset,
+                        j + 1,
+                        p.start,
+                        p.start + p.length,
+                        p.length,
+                        match p.step {
+                            Some(true) => "+1",
+                            Some(false) => "未通过",
+                            None => "—",
+                        }
+                    )?;
+                }
+            }
+            s.push_str("</table></div>");
             s.push_str("<h3>M28 终端归属核查</h3><p><strong>终端编号与终端数量未知。</strong> C 序号按本文件首次观测排序，只比较 M28 子段头的一组字段。相同模式可以跨帧重复，无法确定对应多少用户。首尾分片单列，不计入完整子段。</p><div class='wrap'><table><tr><th>偏移 B</th><th>本地类别</th><th>完整子段</th><th>头匹配</th><th>序号加一</th><th>首片 / 尾片</th></tr>");
             for item in &a.blocks {
                 let whole = item.segments.saturating_sub(
@@ -481,7 +537,15 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
             s.push_str("</table></div>");
             for v in &a.links {
                 let link = v.split_lengths.map_or("完整子段衔接".into(), |[a, b]| {
-                    format!("分片 {a} + {b} = {} B", a + b)
+                    format!(
+                        "分片 {a} + {b} = {} B　双侧头预测{}",
+                        a + b,
+                        match v.bilateral_header_match {
+                            Some(true) => "通过",
+                            Some(false) => "失败",
+                            None => "不可用",
+                        }
+                    )
                 });
                 write!(
                     s,
@@ -525,6 +589,74 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
     s.push_str("</article>");
     Ok(())
 }
+fn history(out: &mut String) -> Result<()> {
+    let h = starlink_sim::m28::history();
+    let q = &h.qin;
+    let l = &h.legacy;
+    write!(
+        out,
+        "<section id='m28'><h2>M28 区域分析</h2><p>西电 480 MS/s 实测　{} 个完整子段，{} 次跨帧分片通过双侧头部核对。C 是五字节分组键，T 是双字节标签。两组均按首次出现独立编号。<strong>设备数量及终端对应关系未知。</strong></p>",
+        l.whole, l.bilateral
+    )?;
+    out.push_str("<details><summary>西电 · 四帧对照与长度统计</summary><div class='wrap'><table><tr><th>分组</th><th>标签</th><th>长度 B</th><th>完整子段</th></tr>");
+    for [c, t, n, k] in &l.histogram {
+        write!(
+            out,
+            "<tr><td>C{c}</td><td>T{t}</td><td>{n}</td><td>{k}</td></tr>"
+        )?;
+    }
+    write!(
+        out,
+        "</table></div><p>Code 5 可选条目在 18 帧内有 {} 个不同的 13 位共享值。相邻帧有 {} / 17 对发生变化。以下为共享值相等的次数。</p>",
+        l.shared13_distinct, l.changes
+    )?;
+    for [lag, k, n] in &l.lag_equal {
+        write!(out, "<code>间隔 {lag} 帧　{k}/{n}　</code>")?;
+    }
+    for [a, b, e] in &l.m28_equal {
+        write!(
+            out,
+            "<p>L{a:02} → L{b:02}　分片接续，广播共享值{}</p>",
+            if *e == 1 { "相同" } else { "变化" }
+        )?;
+    }
+    write!(
+        out,
+        "</details><details><summary>Qin · {} 项历史分配与 {} 对分片接续</summary><p>从 E350 已解码系统字节独立重读。共 {} 个码字，{} 项满容量。{} 条末记录进入头部对照，{} 个头起点，{} 次序号步进。只有 {} 对接续相隔四帧。未计入 I/Q 回放。横线表示不在这项检验的样本内。</p>",
+        q.rows.len(),
+        q.links.len(),
+        q.words(),
+        q.full,
+        q.eligible,
+        q.headers,
+        q.steps,
+        q.lag4()
+    )?;
+    out.push_str("<div class='wrap'><table><tr><th>档案帧</th><th>资源 [起, 止)</th><th>码字</th><th>容量 B</th><th>CRC24 目录 B</th><th>记录</th><th>零尾 B</th><th>内部子段</th><th>接自档案帧 / 帧号差</th></tr>");
+    for r in &q.rows {
+        let incoming = q
+            .links
+            .iter()
+            .find(|p| p[1] == r.frame)
+            .map_or("—".into(), |p| format!("{} / {}", p[0], p[2]));
+        write!(
+            out,
+            "<tr data-qin='{}'><td>{}</td><td>[{}, {})</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{incoming}</td></tr>",
+            r.frame,
+            r.frame,
+            r.start,
+            r.stop,
+            r.words,
+            1120 * r.words,
+            r.directory,
+            r.records,
+            r.padding,
+            r.interior.map_or("—".into(), |n| n.to_string())
+        )?;
+    }
+    out.push_str("</table></div></details></section>");
+    Ok(())
+}
 pub fn export(path: &Path, cs: &[Capture]) -> Result<()> {
     anyhow::ensure!(!cs.is_empty(), "missing source data");
     let mut out = String::from(
@@ -559,6 +691,7 @@ pub fn export(path: &Path, cs: &[Capture]) -> Result<()> {
         }
         out.push_str("</nav>");
     }
+    history(&mut out)?;
     for c in cs.iter().rev() {
         for (i, f) in c.atlas().enumerate() {
             page(

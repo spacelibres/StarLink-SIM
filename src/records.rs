@@ -114,6 +114,10 @@ fn record(data: &[u8], start: usize) -> Option<Record> {
         header_padding: (!pos.is_multiple_of(8)).then(|| data[pos / 8] >> 4),
     })
 }
+/// Parse the boundaries of an already decoded, complete historical allocation.
+pub fn archive_layout(data: &[u8]) -> Layout {
+    parse(data, data.len(), false)
+}
 fn parse(data: &[u8], expected: usize, control: bool) -> Layout {
     let directory = directory(data);
     let mut at = directory.as_ref().map_or(0, |d| d.length);
@@ -270,12 +274,19 @@ pub(crate) fn allocation(
             }
         }
     }
-    if mcs == 28 && layout.zero_tail.is_some() {
+    if mcs == 28
+        && let Some(padding) = layout.zero_tail
+    {
         // An inversion trial above leaves the buffer in the alternative polarity.
         if can_invert && !layout.complemented {
             bytes.iter_mut().for_each(|v| *v = !*v)
         }
-        let (audit, probes) = crate::m28::inspect(&layout.records, &bytes);
+        let (audit, probes) = crate::m28::inspect(
+            &layout.records,
+            &bytes,
+            layout.directory.as_ref().map_or(0, |d| d.length),
+            padding,
+        );
         layout.m28 = Some(audit);
         layout.comparisons = probes;
     }
