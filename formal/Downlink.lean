@@ -195,4 +195,27 @@ theorem column_mismatch {α : Type} (values : α → ℕ) (i j : α)
   rintro ⟨c, hc⟩
   exact different ((hc i).trans (hc j).symm)
 
+-- Integer microseconds. Coverage is half open, including at a file boundary.
+theorem sband_adjacent (a b c t : ℤ) (lo : a ≤ t) (hi : t < c) :
+    (a ≤ t ∧ t < b ∧ ¬ (b ≤ t ∧ t < c)) ∨
+    (b ≤ t ∧ t < c ∧ ¬ (a ≤ t ∧ t < b)) := by
+  rcases lt_or_ge t b with h | h
+  · exact Or.inl ⟨lo, h, fun p => (not_lt_of_ge p.1) h⟩
+  · exact Or.inr ⟨h, hi, fun p => (not_lt_of_ge h) p.2⟩
+
+theorem sband_gap (a b c d t : ℤ) (lo : b ≤ t) (hi : t < c) :
+    ¬ (a ≤ t ∧ t < b) ∧ ¬ (c ≤ t ∧ t < d) := by
+  exact ⟨fun p => (not_lt_of_ge lo) p.2, fun p => (not_lt_of_ge p.1) hi⟩
+
+noncomputable def sbandHz (k : ℝ) : ℝ := 2067600000 + (k + 1/2 - 2604) * (520834 / 5208)
+
+theorem sband_bounds (k : ℝ) (lo : 0 ≤ k) (hi : k ≤ 5207) :
+    2067339583 < sbandHz k ∧ sbandHz k < 2067860417 := by
+  unfold sbandHz
+  constructor <;> linarith
+
+theorem sband_spacing (k : ℝ) : sbandHz (k+1) - sbandHz k = 520834 / 5208 := by
+  unfold sbandHz
+  ring
+
 end Downlink

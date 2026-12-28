@@ -5,6 +5,7 @@ pub mod grid;
 pub mod m28;
 pub mod ofdm;
 pub mod records;
+pub mod sband;
 use anyhow::{Context, Result, ensure};
 use leosop::{
     core::coordinates::ecef_to_geodetic,

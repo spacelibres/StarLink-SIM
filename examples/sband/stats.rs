@@ -11,9 +11,7 @@ fn time(t: i64) -> String {
         t % 1000
     )
 }
-fn freq(k: usize) -> f64 {
-    2067.6 + ((k as f64 + 0.5) - N as f64 / 2.) * STEP / 1e6
-}
+
 fn distr(a: &mut [f64]) -> [f64; 7] {
     a.sort_unstable_by(f64::total_cmp);
     [0., 0.01, 0.1, 0.5, 0.9, 0.99, 1.].map(|p| {
@@ -535,13 +533,13 @@ fn waterfall(root: &Path, rows: &[Row], start: i64) -> io::Result<String> {
     for i in first / 60..last.div_ceil(60) {
         let data = fs::read(root.join(filename(i)))?;
         for (j, row) in data.as_chunks::<REC>().0.iter().enumerate() {
-            let (t, sec) = metadata(row);
+            let (t, sec) = metadata(row)?;
             assert_eq!(t, rows[i * 60 + j].t);
             let x = (t - start) as f64 / 1000. + sec / 2.;
             if t < start || !(0.0..720.).contains(&x) {
                 continue;
             }
-            powers(row, &mut v);
+            powers(row, &mut v)?;
             let (floor, _) = med(&v, &mut tmp);
             for (k, &val) in v.iter().enumerate() {
                 let pos = (freq(k) - 2067.45) * 2000.;
@@ -563,7 +561,10 @@ mod tests {
     #[test]
     fn time_and_frequency_units() {
         let t = "2025-10-14T02:53:37.092";
-        assert_eq!(time(utc_ms(t)), format!("{t}Z"));
+        assert_eq!(
+            time(starlink_sim::sband::timestamp(t).unwrap() / 1000),
+            format!("{t}Z")
+        );
         assert!((freq(2603) + freq(2604) - 4135.2).abs() < 1e-9);
         assert!((1e6 * (freq(1) - freq(0)) - STEP).abs() < 1e-6);
     }
@@ -600,9 +601,12 @@ mod tests {
         }
         let (rows, tail) = bytes.as_chunks::<REC>();
         assert_eq!(tail.len(), 17088);
-        assert_eq!(metadata(&rows[1]).0 - metadata(&rows[0]).0, 1000);
+        assert_eq!(
+            metadata(&rows[1]).unwrap().0 - metadata(&rows[0]).unwrap().0,
+            1000
+        );
         let mut p = vec![0.; N];
-        powers(&rows[1], &mut p);
+        powers(&rows[1], &mut p).unwrap();
         assert_eq!(p[0], 3.);
     }
     #[test]

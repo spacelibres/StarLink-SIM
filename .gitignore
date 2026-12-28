@@ -2,5 +2,7 @@
 /formal/.lake/
 /data/*.bin
 /dist/
+/local-only/
+starshield.path
 /data/*.npy
 /data/*.json

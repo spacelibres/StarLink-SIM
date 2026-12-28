@@ -1,4 +1,4 @@
-# spacelibre · Starlink Sim 0.1.13
+# spacelibre · Starlink Sim 0.1.14
 
 Rust 桌面回放工具。Windows 本地包中双击 `starlink-sim.exe`。保留同目录的 `data`。不连接 SDR，不需要联网，不发送数据。
 
@@ -64,6 +64,20 @@ curl -fL --create-dirs -o data/Starlink_Downlink_IQ_250MSps.bin https://github.c
 
 [研究与验证记录](docs/SCIENCE.md) · [版本记录](CHANGELOG.md) · [形式证明](formal/Downlink.lean)
 
+## 星盾 S 波段桌面回放
+
+双击本机星盾包里的 `Starshield.exe`。同目录的 `starshield.path` 只有一行 UTF-8 原始录播目录，支持相对可执行文件的路径。也可直接从现有 Rust 工程运行，命令行模式下省略 `--utc` 将从首条记录播放。
+
+```sh
+cargo run --offline --release --locked -- --starshield "<starshield_sband>" --utc 2025-10-12T00:27:15.526Z
+```
+
+- 空格播放或暂停，左右键逐条查看，PageUp / PageDown 前后移动一分钟，Home / End 跳至首尾。S 循环切换 1、2、5、10、30、60、300 倍速，R 切换循环。播放结束后按空格从头重播。
+- 日期按钮保留当天时刻并限制在有效区间。拖动日期下方的进度条选择当天时间。点击瀑布图精确定位，指针显示该时刻最近频率通道的单条读数。T 输入当天 UTC 时间，如 `00:27:15.526`，也可以粘贴完整时间戳 `2025-10-12T00:27:15.526Z`，按 Enter 确认。定位后暂停。Z 在 100 kHz 和完整 520.834 kHz 间切换。L 切换中文、英语和西班牙语，F11 切换全屏。
+- 只读访问原始 BIN。采用逐条 UTC 和积分长度，左闭右开，重叠时取较晚开始的记录。末文件保留 46 条完整记录。功率谱来自实际记录，播放加速时屏幕可能跳过短记录，可暂停逐条查看。时间缺口保留，灰带表示无记录，文件损坏会报错。
+- 瀑布图每列取 1 秒时间格中点覆盖的记录，每个频率格显示最大值，色标截在 0 至 30 dB。短记录可能未覆盖格中点。下方单条谱按当前时刻读取，纵轴最低 −10 dB。数值相对各条线性功率中位值，局部峰门限沿用对数功率中位值加 14 dB。右侧按完整频带统计并列出最强的四个合格峰。通道及文件号从零起算，记录和文件内行号从一起算。仅回放功率谱，不推断单颗卫星或终端身份。
+- `formal/Downlink.lean` 的 `sband_` 定理验证相邻时间区间、缺口及通道中心的数学边界和间隔。Rust 时间定位、浮点和绘图实现通过测试另行检查。
+
 ## 独立 S 波段频谱工具
 
 `examples/sband.rs` 可离线处理 2025 年 10 月的 Starshield 单站功率谱档案。输入为 18,405 个带逐记录头的 BIN 文件。它与 Ku 复基带回放分开运行，不需要轨道或外部目录。将下列路径替换为原始文件目录和一个新的本地输出目录。
@@ -81,7 +95,7 @@ cargo test --offline --release --locked --example sband
 ```sh
 cargo fmt --check
 cargo test --release --locked
-cargo test --release --locked -- --include-ignored --skip annotated_release
+cargo test --release --locked -- --include-ignored --skip annotated_release --skip all_recordings --skip local_player_controls
 cd formal
 lake exe cache get
 lake build
@@ -89,4 +103,4 @@ cd ..
 cargo test --release --locked --test release -- --ignored
 ```
 
-第三条要求本机具备两份录波。最后一条要求干净仓库及完整注释标签历史。每个里程碑先递增 Cargo.toml 的补丁位，同步 Cargo.lock 和 CHANGELOG.md，通过测试再提交并创建同号注释标签。发布检查对比各版本的 Cargo.toml、标签对象、父提交及版本连续性。已发布标签保持不变。CI 定义在 .github/workflows/verify.yml。
+第三条要求本机具备两份 Ku 录波。如另有 S 波段数据，设置环境变量 `SBAND_ROOT` 为原始目录、`SBAND_SCAN` 为独立扫描的 `spectra.txt` 路径，去掉最后两个跳过选项即可验证播放器和全量记录。最后一条要求干净仓库及完整注释标签历史。每个里程碑先递增 Cargo.toml 的补丁位，同步 Cargo.lock 和 CHANGELOG.md，通过测试再提交并创建同号注释标签。发布检查对比各版本的 Cargo.toml、标签对象、父提交及版本连续性。已发布标签保持不变。CI 定义在 .github/workflows/verify.yml。

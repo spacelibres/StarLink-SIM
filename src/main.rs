@@ -5,12 +5,14 @@ mod export;
 mod paint;
 mod replay;
 mod scene;
+mod shield;
 use eframe::egui::*;
 use paint::*;
 use starlink_sim::{Capture, Profile, load};
 use std::{path::PathBuf, time::Instant};
 
 struct App {
+    shield: Option<shield::Player>,
     atlas: atlas::Atlas,
     captures: Vec<Capture>,
     logo: TextureHandle,
@@ -66,6 +68,7 @@ impl App {
             .unwrap_or(1)
             .saturating_sub(1);
         let mut app = Self {
+            shield: None,
             atlas: atlas::Atlas::new(grid, grid_source, grid_frame),
             bands: replay::Replay::new(&captures),
             eight,
@@ -166,6 +169,20 @@ impl App {
         if key(Key::F11) || key(Key::Escape) && self.fullscreen {
             self.fullscreen = !self.fullscreen;
             ctx.send_viewport_cmd(ViewportCommand::Fullscreen(self.fullscreen));
+        }
+        if let Some(player) = &mut self.shield {
+            let now = Instant::now();
+            let dt = now.duration_since(self.last).as_secs_f64();
+            self.last = now;
+            if player.draw(ui, &d, &self.logo, &mut self.playing, dt) {
+                self.lang = (self.lang + 1) % 3;
+                if self.lang == 0 && !self.cjk {
+                    self.lang = 1
+                }
+                ctx.request_repaint();
+            }
+            self.finish_draw(&ctx);
+            return;
         }
         if !self.captures.is_empty()
             && (key(Key::G)
@@ -738,6 +755,21 @@ fn rf_setting() -> anyhow::Result<Option<(Profile, f64)>> {
 fn main() -> anyhow::Result<()> {
     let rf = rf_setting()?;
     let exe = std::env::current_exe()?;
+    let sidecar = exe.with_file_name("starshield.path");
+    if flag("--starshield") || (std::env::args().len() == 1 && sidecar.is_file()) {
+        let root = if flag("--starshield") {
+            PathBuf::from(
+                arg("--starshield").ok_or_else(|| anyhow::anyhow!("--starshield <folder>"))?,
+            )
+        } else {
+            exe.parent().unwrap().join(
+                std::fs::read_to_string(sidecar)?
+                    .trim()
+                    .trim_start_matches('\u{feff}'),
+            )
+        };
+        return desktop(vec![], Some(shield::Player::open(root, arg("--utc"))));
+    }
     let dir = arg("--data").map(PathBuf::from).unwrap_or_else(|| {
         let local = exe.parent().unwrap().join("data");
         if local.is_dir() {
@@ -858,6 +890,9 @@ fn main() -> anyhow::Result<()> {
             )
         }
     }
+    desktop(captures, None)
+}
+fn desktop(captures: Vec<Capture>, shield: Option<shield::Player>) -> anyhow::Result<()> {
     let im = logo();
     let width = arg("--width")
         .and_then(|v| v.parse::<f32>().ok())
@@ -886,6 +921,7 @@ fn main() -> anyhow::Result<()> {
         Box::new(move |cc| {
             let initial = std::env::args().len() == 1 && captures.len() == 2;
             let mut app = App::new(&cc.egui_ctx, captures, im);
+            app.shield = shield;
             if initial {
                 app.atlas = atlas::Atlas::new(true, 1, 2);
                 app.playing = false;
@@ -899,7 +935,7 @@ fn main() -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn press(ctx: &Context, app: &mut App, key: Key) {
+    pub(super) fn press(ctx: &Context, app: &mut App, key: Key) {
         let events = [true, false].map(|pressed| Event::Key {
             key,
             physical_key: None,
