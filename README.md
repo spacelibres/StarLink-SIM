@@ -1,4 +1,4 @@
-# spacelibre · Starlink Sim 0.1.12
+# spacelibre · Starlink Sim 0.1.13
 
 Rust 桌面回放工具。Windows 本地包中双击 `starlink-sim.exe`。保留同目录的 `data`。不连接 SDR，不需要联网，不发送数据。
 
@@ -63,6 +63,18 @@ curl -fL --create-dirs -o data/Starlink_Downlink_IQ_250MSps.bin https://github.c
 旧版 NPY 使用本地已存档的 `data/Starlink_Downlink_IQ.npy`。[旧发行页](https://github.com/misaka666/Starlink-Downlink-Analysis/releases/tag/v1.0.0) 此次查询没有可下载附件。也可用 `--data` 指向已有目录。只提供一份时，另一来源的字段留空。没有录波时仅可查看仿真曲线。校验不符的文件不会参与回放。
 
 [研究与验证记录](docs/SCIENCE.md) · [版本记录](CHANGELOG.md) · [形式证明](formal/Downlink.lean)
+
+## 独立 S 波段频谱工具
+
+`examples/sband.rs` 可离线处理 2025 年 10 月的 Starshield 单站功率谱档案。输入为 18,405 个带逐记录头的 BIN 文件。它与 Ku 复基带回放分开运行，不需要轨道或外部目录。将下列路径替换为原始文件目录和一个新的本地输出目录。
+
+```sh
+cargo run --offline --release --locked --example sband -- scan "<starshield_sband>" "<output>"
+cargo run --offline --release --locked --example sband -- report "<starshield_sband>" "<output>"
+cargo test --offline --release --locked --example sband
+```
+
+打开输出目录的 `report/index.html`。报告独立运行并内含每日强信号窗口。CSV 包含按文件、按日、按五分钟、按频带、异常时间和拟合片段的统计。中间文件中的时间以 2025 年 10 月 1 日 UTC 零点起的毫秒数表示。第二步更新指定输出目录的报告。原始频谱没有相位或绝对校准，不能用于 IQ 解调或单独认定具体卫星。
 
 ## 验证与发行
 

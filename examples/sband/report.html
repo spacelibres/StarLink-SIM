@@ -1,0 +1,109 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>星盾 S 波段 · 观测分析</title>
+<style>
+:root{color-scheme:dark;--bg:#10192b;--ink:#f1f5f9;--dim:#b5c5da;--card:#1c2b42;--line:#39506c;--mint:#89f5d9;--a:#12d6b0;--gold:#ffdc88;--pink:#ffa9eb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 Arial,"Microsoft YaHei",sans-serif}
+main{max-width:1300px;margin:auto;padding:0 4% 34px}
+header,section,footer{position:relative}header{overflow:hidden;border-bottom:1px solid var(--line);padding:24px 0 20px}
+.top,.flex,.key{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.top{color:var(--mint);font:bold 13px Consolas,monospace;letter-spacing:1px}.top svg{width:42px;height:42px}.top span:last-child{margin-left:auto}
+.orbit{overflow:visible;position:absolute;right:-125px;top:-100px;width:54%;height:370px;pointer-events:none;opacity:.43;z-index:-1}
+h1,h2,p{margin:0}h1{font-size:clamp(26px,4vw,42px);line-height:1.3;margin:14px 0 8px}
+h2{font-size:21px}p,.hint,footer{color:var(--dim)}small{font-size:13px;color:var(--dim)}
+.stats,.two{display:grid;gap:16px;grid-template-columns:repeat(4,1fr);padding:20px 0 8px}
+.stats div{border-left:2px solid var(--line);padding-left:16px}.stats strong{display:block;color:var(--mint);font:700 clamp(23px,3vw,34px)/1.45 Consolas,monospace;letter-spacing:-1px}
+.two{grid-template-columns:1fr 1fr}.box{background:var(--card);padding:20px 24px;border:1px solid #304762;border-radius:12px}
+section{margin-top:20px}.two section{margin-top:0}.flex{justify-content:space-between;gap:10px}.key{gap:12px;font-size:13px;color:var(--dim)}i{display:inline-block;width:96px;height:9px;background:linear-gradient(90deg,#111d34,#216491,#33d1cd,#ffdc88,#fff5e2)}
+.days{display:grid;grid-template-columns:repeat(14,1fr);gap:5px;margin:14px 0}
+button{font:inherit;background:#142239;border:1px solid transparent;cursor:pointer;color:var(--dim);padding:5px;border-radius:6px}
+button:hover{border-color:#b8d1e8}button[aria-pressed=true]{color:#10192b;background:var(--mint);font-weight:bold}
+button em{display:block;font:12px Consolas,monospace;white-space:nowrap}
+output,code,.mono{font:14px/1.6 Consolas,monospace;font-variant-numeric:tabular-nums}
+output{color:var(--gold);display:block}#wf{image-rendering:pixelated;cursor:crosshair;display:block;width:100%;height:clamp(208px,21vw,295px)}
+.plot{display:grid;grid-template-columns:77px minmax(0,1fr);margin:12px 0 5px;position:relative}
+.y{display:flex;flex-direction:column;justify-content:space-between;font:13px Consolas,monospace;color:#ccd9e8}
+.scale{display:flex;justify-content:space-between;color:var(--dim);margin-left:77px;font:13px Consolas,monospace}
+.hint{margin-top:10px;font-size:14px}.highlight{color:var(--gold)}.tag{color:var(--mint);font-size:14px}
+#activity{width:100%;height:112px;display:block;margin:14px 0 0;cursor:crosshair}
+table{border-collapse:collapse;width:100%;margin:10px 0 0;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid var(--line);padding:7px 2px}th{font-weight:400;color:var(--dim)}td:first-child,th:first-child{text-align:left}
+details{border-top:1px solid var(--line);margin-top:18px;padding:14px 0}summary{cursor:pointer;color:var(--mint)}
+li{margin:8px 0}footer{font-size:13px;padding-top:14px}a{color:var(--mint)}.wrap{overflow:auto}b{color:var(--ink)}.fine{font-size:13px}
+@media(max-width:820px){.stats{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.days{grid-template-columns:repeat(7,1fr)}.top span:last-child{display:none}.box{padding:14px 12px}main{padding:0 3% 22px}.scale,.y{font-size:11px}.scale{margin-left:60px}.plot{grid-template-columns:60px minmax(0,1fr)}.orbit{opacity:.17}.scale span:nth-child(2n){display:none}h2{font-size:18px}.stats div{padding-left:10px}button{font-size:14px}button em{font-size:11px}td,th{white-space:nowrap;padding:7px 4px}}
+</style></head>
+<body><main><header>
+<svg class="orbit" viewBox="0 0 600 370" aria-hidden="true"><g fill="none" stroke="#12d6b0" transform="rotate(-22 310 210)"><ellipse cx="310" cy="210" rx="286" ry="75"/><ellipse cx="310" cy="210" rx="324" ry="109" opacity=".5"/><ellipse cx="310" cy="210" rx="368" ry="149" opacity=".35"/><circle cx="497" cy="153" r="7" fill="#ce43ef" stroke="none"/></g></svg>
+<div class="top">@ICON@<span>SPACELIBRE　 /　 RADIO OBSERVATIONS</span><span>2025.10.01 — 10.14　 ·　 UTC</span></div>
+<h1>星盾 S 波段频谱观测</h1><p>在 2067.500 MHz 附近，能看到多条同时出现、向低频移动的窄谱线。以下统计来自单站接收功率谱。</p>
+</header>
+<div class="stats">
+<div>完整频谱<strong id="records"></strong><small>累计积分 @HOURS@ 小时</small></div>
+<div>检出强峰的记录<strong id="activityNumber"></strong><small>局部峰超过本谱中位 14 dB</small></div>
+<div>多峰并存的记录<strong id="multi"></strong><small>峰间距至少 2 kHz</small></div>
+<div>连续片段频率斜率中位数<strong id="drift"></strong><small id="driftNote"></small></div>
+</div>
+<section class="box">
+<div class="flex"><h2>每日强信号窗口</h2><div class="key">相对本谱中位　0<i></i>31+ dB</div></div>
+<p class="hint">点选 10 月日期，查看当日平均谱峰值比最高的文件附近 12 分钟。日期下方是当日强峰检出率。</p>
+<div class="days" id="days"></div>
+<div class="flex"><span id="view" class="tag"></span><output id="probe">移动指针查看时间、频率和相对功率</output></div>
+<div class="plot"><div class="y"><span>2067.550</span><span>2067.525</span><span>2067.500</span><span>2067.475</span><span>2067.450</span></div><canvas width="720" height="200" id="wf" aria-label="横轴 UTC，纵轴频率 MHz，颜色代表相对中位功率"></canvas></div><div class="scale" id="ticks"></div>
+<p class="hint">纵轴为 MHz，横轴为 UTC。每格取 1 秒 × 500 Hz 内的最大相对功率，按积分中点入格。灰色表示没有样本。强信号窗口用于查看形态，不代表全天平均水平。</p>
+</section>
+<section class="box">
+<div class="flex"><h2 id="activityTitle">当天活动</h2><div class="key"><span class="tag">■ 强峰</span><span class="highlight">■ 多峰</span>每 5 分钟统计</div></div>
+<canvas width="1152" height="112" id="activity" aria-label="全天强峰和多峰记录比例，纵轴从零到百分之百"></canvas><div class="scale" style="margin:4px 0 10px"><span>00:00</span><span>04:00</span><span>08:00</span><span>12:00</span><span>16:00</span><span>20:00</span><span>24:00</span></div><output id="dayReadout"></output>
+<p class="hint">图框顶端表示 100%，无数据时留灰。10 月 1 日和 14 日只覆盖部分时段，均按实收记录计算。</p>
+</section>
+<div class="two">
+<section class="box"><h2>频移方向与阈值复核</h2><div class="wrap"><table><thead><tr><th>阈值</th><th>起点偏移</th><th>通过 / 下降</th><th>斜率中位 Hz/s</th></tr></thead><tbody id="ctl"></tbody></table></div><p class="hint">每 30 条记录拟合一次，主分析为 14 dB、偏移 0。不同检验复用了同一批数据，不能相加。结果只描述持续且平滑的主峰，不等于卫星数量或全体过境速度。</p></section>
+<section class="box"><h2>读数与边界</h2>
+<p class="hint">共检出 <b id="peaks"></b> 个局部峰，其中 <b id="band"></b> 落在 2067.450–2067.550 MHz。接收机调谐中心为 2067.600 MHz。</p>
+<p class="hint">单谱峰值比最高为 <b>@DBMAX@ dB</b>，出现在 <code>@MAXTIME@</code>，频率约 @MAXF@ MHz。逐文件平均谱的最大比值为 <b>@DBFILE@ dB</b>，文件始于 <code>@FILETIME@</code>。</p><p class="hint">这两种统计的时间尺度不同。读数未经绝对校准，不能直接换算发射功率。</p>
+</section></div>
+<section class="box"><h2>时间覆盖与完整性</h2>
+<p class="hint mono">@FIRST@　—　@LAST@</p>
+<p class="hint">按记录头估算，未覆盖时长合计约 @UNCOVERED@ 秒，最大单次缺口 <b>@GAP@ 秒</b>，至 <code>@RESUME@</code> 恢复。UTC 记录精度为毫秒，细小间隙和重叠可能来自时标取整。</p>
+<p class="hint">最后一个文件含 46 条完整频谱，末尾另有 17,088 字节，未计入频谱。部分积分时长明显偏长，同一文件内未必代表连续 60 秒。</p></section>
+<details><summary>统计方法、限制和来源</summary><ul>
+<li>读取 Scott Tilley 数据集中的 18,405 个 BIN 文件。每条记录用 256 字节头与 5,208 个小端 float32 功率样本。频率轴按中心 2067.6 MHz、带宽 520,834 Hz 和半通道偏移估算。通道间距约 100.007 Hz，未作本振校准。</li>
+<li>局部峰严格高于左右相邻通道，超过本谱对数功率中位值 14 dB。门限用于描述记录，没有据此承诺误警率。一个信号可形成多个峰。日统计按起始 UTC 和记录条数计算。</li>
+<li>逐文件先平均线性功率再取峰值与通道中位值之比。主峰斜率用每条频谱功率最高的通道，要求每条峰值都超过阈值、积分时间和相邻时标差均在 0.8–1.2 秒，通道跳变不超过 10 格，对积分中点做最小二乘直线拟合，残差均方根不超过 1.5 格。符号未参与筛选。</li>
+<li>单站谱线移动与多普勒效应相容。没有相位、IQ 或独立轨道核对，不能从本分析认定每条线的来源，也不能由功率谱解调帧内容。</li>
+</ul></details>
+<footer>本地离线分析　·　观测来源 Scott Tilley　·　星盾 S 波段频谱档案　·　时间均为 UTC</footer>
+</main><script>
+const days=@DAYS@,windowsByDay=@WINDOW@,slides=[@SLIDES@],sensitivity=@SENS@,totals=@TOTAL@;
+const $=s=>document.getElementById(s),num=v=>v.toLocaleString('en-US'),pct=(n,d)=>(100*n/d).toFixed(2)+'%',clock=t=>new Date(Date.UTC(2025,9,1)+t).toISOString().slice(11,19),pad=n=>String(n).padStart(2,'0');
+const [n,any,hits,inside,separated,segments,negative]=totals;
+$('records').textContent=num(n);$('activityNumber').textContent=pct(any,n);$('multi').textContent=pct(separated,n);$('drift').textContent=sensitivity[1][4].toFixed(1)+' Hz/s';$('driftNote').textContent=num(segments)+' 个合格片段，'+num(negative)+' 个下降';
+$('peaks').textContent=num(hits);$('band').textContent=pct(inside,hits);
+for(const [offset,thr,size,down,slope] of sensitivity){
+ const row=$('ctl').insertRow();for(const v of [thr+' dB',offset+' 条',num(size)+' / '+num(down),slope.toFixed(1)])row.insertCell().textContent=v;
+}
+const wf=$('wf'),a=$('activity'),ctx=wf.getContext('2d'),act=a.getContext('2d'),symbols='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const cmap=[[17,29,52],[33,100,145],[51,209,205],[255,220,136],[255,245,226]];
+const palette=Array.from({length:64},(_,i)=>{if(!i)return [64,76,95,255];let f=(i-1)/62*4,l=Math.min(3,Math.floor(f));return cmap[l].map((v,j)=>Math.round(v+(cmap[l+1][j]-v)*(f-l))).concat(255)});
+let active=11;
+function render(d){
+ active=d;
+ Array.from($('days').children).forEach((el,i)=>el.setAttribute('aria-pressed',i===d));
+ const [t,star,db,bytes]=slides[d],im=ctx.createImageData(720,200);
+ for(let i=0;i<bytes.length;i++)im.data.set(palette[symbols.indexOf(bytes[i])],4*i);
+ ctx.putImageData(im,0,0);
+ $('view').textContent='10 月 '+(d+1)+' 日　·　文件起点 '+clock(star)+' UTC　·　'+db.toFixed(2)+' dB';
+ $('ticks').replaceChildren();for(let j=0;j<=6;j++){const el=document.createElement('span');el.textContent=clock(t+120000*j);$('ticks').append(el)}
+ $('probe').textContent='移动指针查看时间、频率和相对功率';
+ $('activityTitle').textContent='10 月 '+(d+1)+' 日 · 全天检出率';
+ act.fillStyle='#111d34';act.fillRect(0,0,a.width,a.height);
+ windowsByDay[d].forEach(([m,u,v],j)=>{
+ if(!m){act.fillStyle='#39465d';act.fillRect(j*4,0,4,112);return}
+ for(const [c,w] of [['#12d6b0',u],['#ffdc88',v]]){act.fillStyle=c;const h=112*w/m;act.fillRect(j*4,112-h,3,h)}
+ });
+ $('dayReadout').textContent=num(days[d][0])+' 条记录　·　强峰 '+pct(days[d][1],days[d][0])+'　·　多峰 '+pct(days[d][3],days[d][0])+'　·　'+days[d][6]+' 个拟合片段';
+}
+for(let d=0;d<14;d++){const b=document.createElement('button');b.type='button';b.innerHTML=pad(d+1)+'<em>'+(100*days[d][1]/days[d][0]).toFixed(1)+'%'+'</em>';b.onclick=()=>render(d);$('days').append(b)}
+function cursor(e,n,axis='x'){const r=e.target.getBoundingClientRect();return Math.max(0,Math.min(n-1,Math.floor(n*(axis==='x'?(e.clientX-r.left)/r.width:(e.clientY-r.top)/r.height))))}
+wf.onpointermove=e=>{const x=cursor(e,720),y=cursor(e,200,'y'),s=slides[active],v=symbols.indexOf(s[3][720*y+x]);$('probe').textContent=clock(s[0]+x*1000)+' UTC　'+(2067.55-(y+.5)*.0005).toFixed(5)+' MHz　'+(v===0?'无样本':v===63?'≥31 dB':v===1?'≤0 dB':((v-1)/2).toFixed(1)+' dB')};
+a.onpointermove=e=>{const x=cursor(e,288),[m,u,v]=windowsByDay[active][x];$('dayReadout').textContent=clock(x*300000)+' UTC　·　'+(m?m+' 条　·　强峰 '+pct(u,m)+'　·　多峰 '+pct(v,m):'未观测')};
+render(active);
+</script></body></html>
