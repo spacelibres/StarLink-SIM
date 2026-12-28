@@ -54,6 +54,7 @@ pub struct Segment {
 }
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Block {
+    pub aligned: Option<Aligned>,
     pub parts: Vec<Segment>,
     pub scanned_starts: Vec<usize>,
     pub shifted_hits: usize,
@@ -205,6 +206,50 @@ fn trial(a: &Probe, b: &Probe, prior: u64) -> Option<SplitTrial> {
         sum_matches_next: tail + head == next_whole,
     })
 }
+/// Per-record structural comparison, not a decoder for the data after the
+/// observed header. No bytes, fingerprints or segment identifiers exported.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Aligned {
+    pub whole: usize,
+    pub width: usize,
+    pub changing_header_columns: Vec<usize>,
+    pub first_change_excluding_counter: Option<usize>,
+    pub constant_after_header: usize,
+    pub common_zero_suffix: usize,
+    pub transport_sync_runs: usize,
+}
+fn aligned(rows: &[&[u8]]) -> Option<Aligned> {
+    let reference = *rows.first()?;
+    let width = reference.len();
+    if rows.len() < 2 || width <= 20 || rows.iter().any(|r| r.len() != width) {
+        return None;
+    }
+    let equal = |i: usize| rows[1..].iter().all(|r| r[i] == reference[i]);
+    let changing_header_columns = (0..20).filter(|&i| !equal(i)).collect();
+    let first_change_excluding_counter = (0..width).find(|&i| !matches!(i, 6 | 7) && !equal(i));
+    let constant_after_header = (20..width).filter(|&i| equal(i)).count();
+    let common_zero_suffix = (20..width)
+        .rev()
+        .take_while(|&i| reference[i] == 0 && equal(i))
+        .count();
+    // Six 0x47 sync bytes at stride 188 anywhere within a whole segment.
+    let transport_sync_runs = rows
+        .iter()
+        .filter(|row| {
+            row.windows(5 * 188 + 1)
+                .any(|w| (0..6).all(|i| w[i * 188] == 0x47))
+        })
+        .count();
+    Some(Aligned {
+        whole: rows.len(),
+        width,
+        changing_header_columns,
+        first_change_excluding_counter,
+        constant_after_header,
+        common_zero_suffix,
+        transport_sync_runs,
+    })
+}
 pub(crate) fn inspect(
     records: &[Record],
     bytes: &[u8],
@@ -297,7 +342,20 @@ pub(crate) fn inspect(
                 }
             })
             .collect();
+        let aligned =
+            if patterns.len() == 1 && distinct_labels == 1 && whole.iter().all(Option::is_some) {
+                let rows: Vec<_> = (lo..hi)
+                    .map(|i| {
+                        let off = r.child_starts[i];
+                        &bytes[off..off + r.child_lengths[i]]
+                    })
+                    .collect();
+                aligned(&rows)
+            } else {
+                None
+            };
         blocks.push(Block {
+            aligned,
             scanned_starts,
             shifted_hits,
             parts,
@@ -513,6 +571,26 @@ pub fn history() -> &'static History {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn aligned_control_separates_fixed_bytes_from_counter_and_tail() {
+        let mut a = [0; 1316];
+        for i in 0..6 {
+            a[9 + 188 * i] = 0x47;
+        }
+        let mut b = a;
+        b[7] = 1;
+        b[22] = 2;
+        b[1311] = 7;
+        b[9 + 188 * 3] = 5;
+        let stats = aligned(&[&a, &b]).unwrap();
+        assert_eq!(stats.changing_header_columns, [7]);
+        assert_eq!(stats.first_change_excluding_counter, Some(22));
+        assert_eq!(stats.constant_after_header, 1293);
+        assert_eq!(stats.common_zero_suffix, 4);
+        assert_eq!(stats.transport_sync_runs, 1);
+        assert!(aligned(&[&a]).is_none());
+        assert!(aligned(&[&a, &b[..40]]).is_none());
+    }
     #[test]
     fn scan_is_not_locked_to_one_width_or_stride() {
         let mut data = vec![0u8; 391];

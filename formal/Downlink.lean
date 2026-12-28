@@ -184,4 +184,15 @@ theorem m28_length_flag (width flag : ℕ) (bound : flag < 2) :
 theorem m28_gap_unique (a b n : ℕ) (h : a + n = b) : b - a = n := by
   rw [← h, Nat.add_sub_cancel_left]
 
+-- Whole C2 spans only. Split fragments have their own accounting.
+theorem c2_whole_partition :
+    (41 + 40 + 34 + 39 : ℕ) * 1316 = 154 * 20 + 199584 := by decide
+
+-- A differing pair in any subgroup rules out a common value at that position.
+theorem column_mismatch {α : Type} (values : α → ℕ) (i j : α)
+    (different : values i ≠ values j) :
+    ¬ ∃ c : ℕ, ∀ k, values k = c := by
+  rintro ⟨c, hc⟩
+  exact different ((hc i).trans (hc j).symm)
+
 end Downlink

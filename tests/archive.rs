@@ -537,6 +537,18 @@ fn m28_header_evidence() {
                     assert_eq!(b.exact_gaps(), b.measured_gaps());
                     gaps += b.exact_gaps();
                     if b.local_class == Some(2) {
+                        let cmp = b.aligned.as_ref().unwrap();
+                        assert_eq!((cmp.whole, cmp.width), (b.exact_gaps(), 1316));
+                        assert_eq!(cmp.changing_header_columns, [7]);
+                        assert_eq!(cmp.first_change_excluding_counter, Some(20));
+                        assert_eq!(
+                            (
+                                cmp.constant_after_header,
+                                cmp.common_zero_suffix,
+                                cmp.transport_sync_runs
+                            ),
+                            (0, 0, 0)
+                        );
                         assert_eq!(b.scanned_starts, r.child_starts[1..]);
                         assert!(b.whole().all(
                             |p| p.descriptor == Some(0xa48) && p.next_header_gap == Some(1316)
@@ -626,6 +638,17 @@ fn m28_header_evidence() {
             (14, 0, 679, Some([576, 740]))
         ]
     );
+}
+
+#[test]
+fn cache_coordinates_roundtrip_exactly() {
+    for v in [37.527586928042766_f64, 15143.261924200635, -0.0] {
+        let json = serde_json::to_vec(&v).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<f64>(&json).unwrap().to_bits(),
+            v.to_bits()
+        );
+    }
 }
 
 #[test]

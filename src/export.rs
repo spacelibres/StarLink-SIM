@@ -488,6 +488,25 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64, rf: Option<f64>) -> st
                     }
                 )?;
             }
+            for block in &a.blocks {
+                if let Some(test) = &block.aligned {
+                    write!(
+                        s,
+                        "<h3>同位置字节对照 · B8 @ {}</h3><p>等长完整子段 {} × {} B。20 字节头内变化偏移 {:?}，忽略序号 [6,8) 后第一个变化位置为 {}。偏移从 0 开始。</p><p>头后固定位置 {} / {}，共同零尾 {} B，188 B 同步检查通过 {} / {} 段。只报告同一记录内的变化，尚不能确定业务封装。</p>",
+                        block.offset,
+                        test.whole,
+                        test.width,
+                        test.changing_header_columns,
+                        test.first_change_excluding_counter
+                            .map_or("—".into(), |v| v.to_string()),
+                        test.constant_after_header,
+                        test.width - 20,
+                        test.common_zero_suffix,
+                        test.transport_sync_runs,
+                        test.whole
+                    )?;
+                }
+            }
             for t in &a.split_trials {
                 write!(
                     s,

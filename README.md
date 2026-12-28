@@ -1,10 +1,12 @@
-# spacelibre · Starlink Sim 0.1.11
+# spacelibre · Starlink Sim 0.1.12
 
 Rust 桌面回放工具。Windows 本地包中双击 `starlink-sim.exe`。保留同目录的 `data`。不连接 SDR，不需要联网，不发送数据。
 
 **双击启动默认打开逐帧图，按 G 返回监测台。** 两份宽带录波齐全时，默认选中 480 MS/s 的 L02。用 M 换文件，左右键切帧，上下键选区域。点击帧格查看实测 I/Q，方括号键逐个资源移动，Z 放大，D 切换幅度，空格逐帧展示。查看 [逐区解释与论文核对](docs/FRAME-GRID.md)。
 
-**M28 区域分析**　选择 480 MS/s 的 L06 第 05 区按 B。首页分开显示首片、完整子段和尾片，附描述符复读和头间距核对。Page Down 依次查看区域字节分布、跨帧接续、历史对照和子段。C、T 独立分组，终端对应关系未知。离线 frames.html 顶部可展开 Qin 全部 67 项历史分配。参阅 [M28 区域分析和复验](docs/M28.md)。
+**M28 区域分析**　选择 480 MS/s 的 L06 第 05 区按 B。首页分开显示首片、完整子段和尾片，附描述符复读和头间距核对。Page Down 依次查看区域字节分布、跨帧接续、历史对照、同位置字节对照和子段。C、T 独立分组，终端对应关系未知。离线 frames.html 顶部可展开 Qin 全部 67 项历史分配。参阅 [M28 区域分析和复验](docs/M28.md)。
+
+**从本地 beacon 工程只读复算**　运行 `starlink-sim --beacon-project "<工程根目录>" --source 480 --frame 7 --region 5 --records --page 5`。根目录应包含 `data/downlink_analysis`。程序核对已知 Ku CSV 和 NPY 的 SHA-256 与每对复样本，直接重算，不写外部工程缓存。可另加 `--report <新文件.json>` 导出报告。该入口只载入这份已知 Ku 录波。参见 [频段核对和 C2 字节对照](docs/M28.md)。
 
 **多普勒与 M28**　按 V 查看同帧广播参考点、H3 相容中心、几何多普勒曲线和接收机频偏。黄色为 M28 分配。默认单位 Hz/GHz，只有指定来源及射频载频时才换算为 Hz。见 [M28 对照和接收机定位限制](docs/DOPPLER.md)。此功能使用离线录播。
 

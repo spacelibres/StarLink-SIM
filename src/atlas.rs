@@ -1008,6 +1008,174 @@ fn pager(d: &Canvas, page: usize, pages: usize) {
     }
     d.mid(1488., 978., 21., FG, format!("{} / {pages}", page + 1));
 }
+fn segment_columns(d: &Canvas, f: &Frame, m: &starlink_sim::m28::Evidence, pages: usize) {
+    let x = 1356.;
+    d.block(1336., 144., 568., 873., PANEL);
+    d.block(x, 162., 7., 30., MINT);
+    d.txt(
+        x + 20.,
+        177.,
+        25.,
+        FG,
+        d.l(
+            "M28   /   同位置字节对照",
+            "M28   /   Byte positions",
+            "M28   /   Posiciones de bytes",
+        ),
+    );
+    let Some((b, a)) = m
+        .blocks
+        .iter()
+        .filter_map(|b| b.aligned.as_ref().map(|a| (b, a)))
+        .max_by_key(|(_, a)| a.whole)
+    else {
+        d.txt(
+            x,
+            243.,
+            20.,
+            DIM,
+            d.l(
+                "缺少可比较的等长子段",
+                "No comparable segments",
+                "Sin segmentos comparables",
+            ),
+        );
+        return pager(d, 4, pages);
+    };
+    let group = b.local_class.map_or("—".into(), |i| format!("C{i}"));
+    d.num(
+        x,
+        233.,
+        20.,
+        MINT,
+        format!("F {}    B8 @ {}    {group}", f.ofdm.clock.counter, b.offset),
+    );
+    d.txt(
+        x,
+        275.,
+        18.,
+        DIM,
+        d.l(
+            "同一记录内的等长完整子段，偏移从 0 起。",
+            "Equal spans in one record. Offsets from 0.",
+            "Longitud común en un registro. Desde 0.",
+        ),
+    );
+    d.num(
+        x,
+        321.,
+        21.,
+        FG,
+        format!(
+            "{} × {} B    =    {} B",
+            a.whole,
+            a.width,
+            a.whole * a.width
+        ),
+    );
+    for i in 0..20 {
+        let px = x + 53. * (i % 10) as f32;
+        let py = 383. + 55. * (i / 10) as f32;
+        let changed = a.changing_header_columns.contains(&i);
+        d.block(px, py - 21., 47., 42., if changed { GOLD } else { PLOT });
+        d.num(
+            px + 10.,
+            py,
+            21.,
+            if changed { PLOT } else { FG },
+            format!("{i:02}"),
+        );
+        if i == 6 || i == 7 {
+            d.block(px, py + 21., 47., 3., PRIMARY);
+        }
+    }
+    for (i, (color, label)) in [
+        (GOLD, d.l("变化位置", "Varies", "Varía")),
+        (
+            MINT,
+            d.l("下划线为序号", "Underline = counter", "Línea = contador"),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        d.txt(x + 174. * i as f32, 501., 18., color, label);
+    }
+    d.line(x, 536., 1884., 536., 1., GRID);
+    d.txt(
+        x,
+        571.,
+        21.,
+        FG,
+        d.l(
+            "边界与头后区域",
+            "Boundary and remaining span",
+            "Límite y bytes restantes",
+        ),
+    );
+    for (i, (label, value)) in [
+        (
+            d.l(
+                "忽略序号后首个变化偏移",
+                "First change outside counter",
+                "Primer cambio sin contador",
+            ),
+            a.first_change_excluding_counter
+                .map_or("—".into(), |n| n.to_string()),
+        ),
+        (
+            d.l(
+                "头后固定位置 / 总字节",
+                "Fixed positions / bytes",
+                "Posiciones fijas / bytes",
+            ),
+            format!("{} / {}", a.constant_after_header, a.width - 20),
+        ),
+        (
+            d.l("共同零尾", "Common zero suffix", "Ceros finales comunes"),
+            format!("{} B", a.common_zero_suffix),
+        ),
+        (
+            d.l(
+                "188 B 同步检查命中段数",
+                "188 B sync matches",
+                "Coincidencias a 188 B",
+            ),
+            format!("{} / {}", a.transport_sync_runs, a.whole),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let y = 627. + 52. * i as f32;
+        d.txt(x, y, 19., DIM, label);
+        d.num(x + 365., y, 20., MINT, value);
+    }
+    d.line(x, 817., 1884., 817., 1., GRID);
+    d.txt(
+        x,
+        861.,
+        18.,
+        DIM,
+        d.l(
+            "仅统计各位置是否变化，不显示正文。",
+            "Only positional changes are shown.",
+            "Solo se indica si cada posición cambia.",
+        ),
+    );
+    d.txt(
+        x,
+        908.,
+        18.,
+        GOLD,
+        d.l(
+            "这些变化不足以确定封装或业务类型。",
+            "The format and service remain unknown.",
+            "Se desconoce el formato y el servicio.",
+        ),
+    );
+    pager(d, 4, pages)
+}
 fn fragment_lengths(d: &Canvas, f: &Frame, m: &starlink_sim::m28::Evidence, pages: usize) {
     let x = 1356.;
     d.block(1336., 144., 568., 873., PANEL);
@@ -1842,7 +2010,7 @@ fn show_records(
     d.txt(x + 10., 467., 19., DIM, d.l("层级", "Level", "Nivel"));
     d.num(x + 176., 467., 19., DIM, "[start, stop)");
     d.num(x + 448., 467., 19., DIM, "bytes");
-    let intro = 4 * usize::from(l.m28.is_some());
+    let intro = 5 * usize::from(l.m28.is_some());
     let pages = rows.len().div_ceil(10).max(1) + intro;
     *page = ((*page).min(pages - 1) as i32 + step).rem_euclid(pages as i32) as usize;
     if *page < intro
@@ -1853,6 +2021,9 @@ fn show_records(
         }
         if *page == 2 {
             return m28_page(d, f, m, pages);
+        }
+        if *page == 4 {
+            return segment_columns(d, f, m, pages);
         }
         return m28_analysis(d, f, l, *page, pages);
     }

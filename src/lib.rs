@@ -1,3 +1,4 @@
+pub mod beacon;
 pub mod broadcast;
 pub mod doppler;
 pub mod grid;
@@ -244,8 +245,16 @@ fn ut_frame(
     frame(iq, true, epoch, scale, cfo, state, models)
 }
 pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
+    load_source(root, profile, rebuild, None)
+}
+fn load_source(
+    root: &Path,
+    profile: Profile,
+    rebuild: bool,
+    external: Option<&Path>,
+) -> Result<Capture> {
     let (name, hash, size, rate) = profile.spec();
-    let path = root.join(name);
+    let path = external.unwrap_or(root).join(name);
     ensure!(
         path.metadata()?.len() == size as u64,
         "invalid length {name}"
@@ -256,18 +265,22 @@ pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
         format!("{:x}", digest.finalize()) == hash,
         "SHA-256 mismatch {name}"
     );
-    let cache = root.join(format!("{name}.v8.json"));
-    let side = root.join(format!("{name}.v8.bin"));
+    let cache = root.join(format!("{name}.v9.json"));
+    let side = root.join(format!("{name}.v9.bin"));
     let mut edge = None;
     let mut frames = vec![];
     let mut rejected = vec![];
     let expected = match profile {
         Profile::Ut => "e72d13c9a53af54ec1116dbac90cabc19f4b58943be9355fd6522cd1d1ea7c35",
-        Profile::Legacy => "69072383f785bf6170b14ab6a6952de8243d31857304689e819eac69a8dc0831",
+        Profile::Legacy => "1b11168e7a7b6c53c42a53450558c38ffa369144f38b32cdbd4d52e66d7d3e8b",
     };
-    let saved = fs::read(&cache).unwrap_or_default();
+    let saved = if external.is_none() && !rebuild {
+        fs::read(&cache).unwrap_or_default()
+    } else {
+        vec![]
+    };
     let mut fresh = true;
-    if !rebuild && format!("{:x}", Sha256::digest(&saved)) == expected {
+    if !saved.is_empty() && format!("{:x}", Sha256::digest(&saved)) == expected {
         let (source, mut states, failures, mut extra, grid_sha): (
             String,
             Vec<Frame>,
@@ -305,7 +318,10 @@ pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
             (iq, 32768.)
         }
         Profile::Legacy => {
-            let iq = legacy::read_npy_complex64(&path, size / 8)?;
+            let mut iq = legacy::read_npy_complex64(&path, size / 8)?;
+            if let Some(folder) = external {
+                beacon::checked_csv(folder, &mut iq)?;
+            }
             if fresh {
                 let models = ofdm::Models::load(root)?;
                 let report = legacy::track_legacy_adaptive(&iq, 639992., 45170.388, 17)?;
@@ -383,7 +399,7 @@ pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
             },
         "edge coverage"
     );
-    if rebuild {
+    if rebuild && external.is_none() {
         let bytes = grid::pack(frames.iter().chain([&edge]));
         let grid_sha = format!("{:x}", Sha256::digest(&bytes));
         fs::write(side, bytes)?;

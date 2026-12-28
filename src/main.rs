@@ -53,8 +53,11 @@ impl App {
             })
             .map_or(0, |i| i + 1);
         let eight = captures.len() == 2 && source == 0 && !flag("--video");
-        let grid =
-            flag("--doppler") || flag("--grid") || flag("--records") || arg("--frame").is_some();
+        let grid = flag("--doppler")
+            || flag("--grid")
+            || flag("--records")
+            || flag("--beacon-project")
+            || arg("--frame").is_some();
         let grid_source = source
             .checked_sub(1)
             .unwrap_or_else(|| captures.len().saturating_sub(1));
@@ -744,17 +747,30 @@ fn main() -> anyhow::Result<()> {
         }
     });
     let mut captures = vec![];
-    for profile in [Profile::Ut, Profile::Legacy] {
-        if !dir.join(profile.spec().0).exists() {
-            continue;
-        }
-        let c = load(&dir, profile, flag("--rebuild"))?;
-        println!(
-            "{profile:?} {} frames, {} FFT windows",
-            c.frames.len(),
-            c.power.len()
+    let project = arg("--beacon-project").map(PathBuf::from);
+    anyhow::ensure!(
+        !flag("--beacon-project") || project.is_some(),
+        "--beacon-project needs a path"
+    );
+    if let Some(ref folder) = project {
+        anyhow::ensure!(
+            !flag("--rebuild"),
+            "external replay always decodes from source without writing cache"
         );
-        captures.push(c);
+        captures.push(starlink_sim::beacon::load(&dir, folder)?);
+    } else {
+        for profile in [Profile::Ut, Profile::Legacy] {
+            if !dir.join(profile.spec().0).exists() {
+                continue;
+            }
+            let c = load(&dir, profile, flag("--rebuild"))?;
+            println!(
+                "{profile:?} {} frames, {} FFT windows",
+                c.frames.len(),
+                c.power.len()
+            );
+            captures.push(c);
+        }
     }
     if let Some((source, _)) = rf {
         anyhow::ensure!(
@@ -784,7 +800,8 @@ fn main() -> anyhow::Result<()> {
             })
         }).collect::<Vec<_>>();
         let report = serde_json::json!({"version":env!("CARGO_PKG_VERSION"),
-            "scope":"Replay covers two pinned IQ sources. m28_history is a separate offline archive projection, not extra IQ frames.",
+            "scope":"Replay counts include only the loaded IQ captures. m28_history is a separate archived projection.",
+            "verified_csv":project.as_ref().map(|_|serde_json::json!({"name":starlink_sim::beacon::CSV,"sha256":starlink_sim::beacon::CSV_SHA256,"pairs":starlink_sim::beacon::COUNT,"precision":"complex64","additional_captures":0})),
             "m28_history":starlink_sim::m28::history(),
             "m28_note":"C and T independently group 5-byte fields and 2-byte labels, in first-observed order. Only whole segments qualify. Descriptors are bitwise rereads. next_header_gap is the next scanned start minus the current start within one record. Split trials compare metadata before width checks. Qin gap_histogram [bytes,count], gap_exceptions [frame,start,bytes]. History histogram [C,T,bytes,count], lag_equal [lag,equal,pairs], m28_equal [L source,L target,equal], Qin links [source,target,counter step]. No user or terminal association. Null terminal count means unknown. The separate SID test applies only to 60-bit broadcast descriptors.",
             "doppler_note":"Stationary Code 5 ground reference, h=0 m, first-order ECEF. CFO includes frequency errors. H3 centers within 1 mm are candidates only. Arc checks exclude incomplete bodies and remove a fitted constant and linear drift. No terminal fix.",
@@ -794,7 +811,7 @@ fn main() -> anyhow::Result<()> {
             "edge":"separate from replay counts, Legacy leading PSS incomplete, UT last body truncated",
             "signal_ends":"Legacy onset by Eq. 17, nu=[0.01,0.02,0.04], fixed point (1+i)/sqrt(2)",
             "periodic":"UT E067 signed period 60, independent phase test before refinement",
-            "iq":"v8.bin interleaved little-endian f32 I/Q, states in order followed by edge, observed pairs each"},
+            "iq":"v9.bin interleaved little-endian f32 I/Q, states in order followed by edge, observed pairs each"},
             "virtual_lanes":if captures.len()==2 {(0..8).map(|i|{
                 let(c,ms)=replay::cursor(&captures,i,0.);
                 serde_json::json!({"lane":i+1,"source":c.profile.spec().0,"offset_ms":ms,"period_ms":c.duration_ms})
