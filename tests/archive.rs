@@ -302,3 +302,129 @@ fn byte_boundaries() {
         assert_eq!(totals, (records, children, bytes, closed, inverted));
     }
 }
+
+#[test]
+#[ignore = "requires the two verified IQ captures"]
+fn broadcast_inventory() {
+    use starlink_sim::broadcast::Detail;
+    let reference: Vec<Value> = include_str!("broadcast.jsonl")
+        .lines()
+        .map(|s| serde_json::from_str(s).unwrap())
+        .collect();
+    assert_eq!(reference.len(), 28);
+    for (profile, src, count, unit_count, group_count, unknown) in [
+        (Profile::Legacy, "480MSps", 72, 107, 44, 55210),
+        (Profile::Ut, "250MSps", 30, 251, 85, 16080),
+    ] {
+        let c = load(Path::new("data"), profile, false).unwrap();
+        let mut totals = (0, 0, 0, 0);
+        let mut phases = [None; 4];
+        let mut phase_matches = [0usize; 4];
+        for (i, f) in c.atlas().enumerate() {
+            let number = i as i64 - i64::from(profile == Profile::Legacy);
+            let row = reference
+                .iter()
+                .find(|e| e["source"] == src && e["frame"] == number)
+                .unwrap();
+            let b = f.broadcast.as_ref().unwrap();
+            let clock = &f.ofdm.clock;
+            let k = clock.countdown.unwrap();
+            assert_eq!(clock.groups, Some(k.div_ceil(8)));
+            if profile == Profile::Legacy {
+                assert_eq!(clock.counter + u64::from(k), 4380);
+            } else if k == 53 {
+                assert_eq!(clock.counter % 53, 4)
+            } else {
+                assert_eq!((clock.counter + u64::from(k)) % 53, 0)
+            }
+            assert_eq!(row["zeros"], b.padding_bytes);
+            assert_eq!(b.padding_start + b.padding_bytes, f.cw as usize * 128);
+            let mut at = f.control.directory.as_ref().unwrap().length;
+            let mut unmapped = 0;
+            let mut tags = vec![];
+            for (j, r) in b.records.iter().enumerate() {
+                tags.push(r.tag);
+                assert_eq!(r.start, at);
+                assert_eq!(row["starts"][j], r.start);
+                assert_eq!(row["lengths"][j], r.stop - at);
+                let mut prev = 0;
+                for &(a, z) in &r.unmapped {
+                    assert!(prev <= a && a < z && z <= 8 * (r.stop - at));
+                    unmapped += z - a;
+                    prev = z
+                }
+                at = r.stop;
+                totals.0 += 1;
+                match &r.detail {
+                    Detail::State => assert_eq!(j, 0),
+                    Detail::Entries { sha256, count, .. } => {
+                        assert_eq!(row["wrapper"], *sha256);
+                        assert_eq!(r.stop - r.start, 5 + count * 8);
+                    }
+                    Detail::Difference { delta } => {
+                        assert_eq!(row["delta"], *delta);
+                        let phase = (clock.counter % 4) as usize;
+                        let pair = Some((r.stop - r.start, *delta));
+                        if i < 4 {
+                            phases[phase] = pair
+                        } else {
+                            for (shift, matched) in phase_matches.iter_mut().enumerate() {
+                                *matched += usize::from(pair == phases[(phase + shift) % 4])
+                            }
+                        }
+                    }
+                    Detail::Units {
+                        units,
+                        groups,
+                        footer,
+                        counter,
+                        delta,
+                        width,
+                    } => {
+                        assert_eq!(row["counter"], *counter);
+                        assert_eq!(*delta, 0);
+                        assert_eq!(u64::from(*counter), f.ofdm.clock.counter);
+                        assert_eq!(row["footer"], json!(footer));
+                        assert_eq!(row["shared"].as_array().unwrap().len(), units.len());
+                        let starts = row["groups"].as_array().unwrap();
+                        assert_eq!(*groups, starts.len());
+                        for (k, u) in units.iter().enumerate() {
+                            assert_eq!(row["shared"][k], u.shared);
+                            assert_eq!(row["fine"][k], u.fine_candidate);
+                            let group =
+                                starts.partition_point(|x| x.as_u64().unwrap() <= k as u64) - 1;
+                            assert_eq!(u.group, group);
+                            assert!(u.bit + width <= (r.stop - r.start) * 8);
+                            if *width == 60 {
+                                assert_eq!(
+                                    u.sequence as usize,
+                                    k - starts[group].as_u64().unwrap() as usize
+                                )
+                            } else if k > 0 {
+                                assert_eq!(u.sequence as usize, (k - 1) % 4)
+                            }
+                        }
+                        totals.1 += units.len();
+                        totals.2 += groups;
+                    }
+                    Detail::Unknown => panic!("unclassified message {src} {number}"),
+                }
+            }
+            assert_eq!(
+                tags,
+                if profile == Profile::Legacy {
+                    vec![0, 8, 2, 1]
+                } else {
+                    vec![0, 8, 1]
+                }
+            );
+            assert_eq!(at, b.padding_start);
+            assert_eq!(unmapped, b.unmapped_bits);
+            totals.3 += unmapped;
+        }
+        assert_eq!(totals, (count, unit_count, group_count, unknown));
+        if profile == Profile::Legacy {
+            assert_eq!(phase_matches, [14, 0, 0, 0]);
+        }
+    }
+}

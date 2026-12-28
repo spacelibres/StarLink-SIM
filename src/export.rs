@@ -42,6 +42,126 @@ fn hex(k: Kind) -> String {
     let c = color(k);
     format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())
 }
+fn broadcast_table(
+    s: &mut String,
+    f: &Frame,
+    b: &starlink_sim::broadcast::Broadcast,
+) -> std::fmt::Result {
+    use starlink_sim::broadcast::Detail;
+    let t = &f.ofdm.clock;
+    write!(
+        s,
+        "<h3>广播控制区 · {} 条记录</h3><p>目录 CRC24、容量和末尾 {} 个零字节已核对。尚未归类 {} 位，范围相对于各条记录首位，从 0 起算，右端不计入。</p>",
+        b.records.len(),
+        b.padding_bytes,
+        b.unmapped_bits
+    )?;
+    write!(
+        s,
+        "<p>地固位置 (m) <code>{:?}</code>　速度 (m/s) <code>{:?}</code><br>GPS 锚点 {} s　帧号 {}　540 MHz 修正 {} 刻度　残差 {}/27 ns</p>",
+        f.xyz,
+        f.velocity,
+        t.anchor_gps_s,
+        t.counter,
+        t.correction_ticks_540mhz,
+        t.residual_27ths_ns
+    )?;
+    if let Some([lat, lon]) = f.ground {
+        write!(s, "<p>地面参考候选　纬度 {lat:.6}°　经度 {lon:.6}°</p>")?
+    }
+    s.push_str("<div class='wrap'><table><tr><th>记录标签</th><th>字节范围</th><th>长度 B</th><th>字段和复核结果</th></tr>");
+    for r in &b.records {
+        write!(
+            s,
+            "<tr><td>0x{:02X}</td><td>[{}, {})</td><td>{}</td><td>",
+            r.tag,
+            r.start,
+            r.stop,
+            r.stop - r.start
+        )?;
+        match &r.detail {
+            Detail::State => write!(
+                s,
+                "卫星编号 {}　长度选择 {}　倒计数 {}　分组字段 {}",
+                f.id,
+                t.length_selector,
+                t.countdown.map_or("—".into(), |v| v.to_string()),
+                t.groups.map_or("—".into(), |v| v.to_string())
+            )?,
+            Detail::Entries {
+                common_word, count, ..
+            } => write!(
+                s,
+                "08 5D 内长 {} B，{count} 个八字节项，首四字节按小端读取为 {common_word}，末字节为零。",
+                count * 8
+            )?,
+            Detail::Difference { delta } => write!(
+                s,
+                "帧号模 4 等于 {}。相对第二条记录首项的 32 位字段差值 {delta:+}，单位和用途未知。",
+                t.counter % 4
+            )?,
+            Detail::Units {
+                counter,
+                delta,
+                groups,
+                width,
+                units,
+                ..
+            } => write!(
+                s,
+                "独立读取帧号 {counter}，与首记录相差 {delta:+}。{} 个 {width} 位单元，{groups} 组。内长吻合。",
+                units.len()
+            )?,
+            Detail::Unknown => s.push_str("仅确认目录边界。"),
+        }
+        write!(
+            s,
+            "<details><summary>未归类位段 · {} bit</summary>",
+            r.unmapped.iter().map(|(a, z)| z - a).sum::<usize>()
+        )?;
+        for (a, z) in &r.unmapped {
+            write!(s, "<code>[{a}, {z})</code>　")?
+        }
+        s.push_str("</details></td></tr>");
+    }
+    write!(
+        s,
+        "<tr><td>零填充</td><td>[{}, {})</td><td>{}</td><td>目录给出的长度与实测全零尾部一致。</td></tr></table></div>",
+        b.padding_start, f.control.expected, b.padding_bytes
+    )?;
+    for rec in &b.records {
+        if let Detail::Units {
+            units,
+            footer,
+            width,
+            ..
+        } = &rec.detail
+        {
+            write!(
+                s,
+                "<details><summary>逐单元字段 · {} × {width} bit</summary><p>首位相对于该记录。旧版细值为候选切片。尾表用十六进制显示，最高位作用未确定。旧版没有该尾表。</p><div class='wrap'><table><tr><th>单元</th><th>首位</th><th>组号</th><th>序号</th><th>14 位共享值</th><th>低七位</th><th>细值候选</th><th>尾表</th></tr>",
+                units.len()
+            )?;
+            for (j, u) in units.iter().enumerate() {
+                write!(
+                    s,
+                    "<tr><td>{j}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+                    u.bit,
+                    u.group,
+                    u.sequence,
+                    u.shared,
+                    u.shared & 127,
+                    u.fine_candidate,
+                    footer
+                        .get(u.group)
+                        .map_or("—".into(), |v| format!("{v:02X}"))
+                )?;
+            }
+            s.push_str("</table></div></details>");
+        }
+    }
+    Ok(())
+}
 fn page(s: &mut String, f: &Frame, name: &str, rate: f64) -> std::fmt::Result {
     let p = &f.ofdm;
     let g = &f.grid;
@@ -236,7 +356,15 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64) -> std::fmt::Result {
             _ => continue,
         };
         let status = if region.kind == Kind::Control {
-            "广播控制".to_owned()
+            f.broadcast
+                .as_ref()
+                .map_or("广播控制 · 目录待核".to_owned(), |b| {
+                    format!(
+                        "广播控制 · {} 条记录 · 待归类 {} 位",
+                        b.records.len(),
+                        b.unmapped_bits
+                    )
+                })
         } else if let Some(n) = l.zero_tail {
             format!(
                 "{} 条记录 · {} 个子段 · 零尾 {n} B{}",
@@ -277,11 +405,9 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64) -> std::fmt::Result {
                     "　首记录 [{}, {})　08 5D 标记 @ {}",
                     h.length, span.next_marker, span.next_marker
                 )?;
-                write!(
-                    s,
-                    "　后续未归类 {} B",
-                    l.verified_prefix - span.next_marker - 2
-                )?;
+                if f.broadcast.is_none() {
+                    s.push_str("　后续结构未通过检查。")
+                }
                 if let Some(items) = span.optional {
                     for (i, (tag, id)) in items.into_iter().enumerate() {
                         let at = h.length + 66 + 7 * i;
@@ -295,6 +421,11 @@ fn page(s: &mut String, f: &Frame, name: &str, rate: f64) -> std::fmt::Result {
                 }
             }
             s.push_str("</p>");
+        }
+        if region.kind == Kind::Control
+            && let Some(b) = &f.broadcast
+        {
+            broadcast_table(s, f, b)?;
         }
         if !l.prefix_candidates.is_empty() {
             s.push_str("<strong>以下为前缀候选，缺少尾部观测，未计入闭合记录。</strong>")

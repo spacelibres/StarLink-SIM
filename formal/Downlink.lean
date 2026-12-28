@@ -131,4 +131,17 @@ theorem children_bounded (base prior m n rest capacity : ℕ)
   · exact Nat.lt_add_of_pos_right hm
   · exact ⟨Nat.lt_add_of_pos_right hn, le_trans (Nat.le_add_right _ _) h⟩
 
+-- Once allocation and record boundaries close, there is only one padding length.
+theorem padding_unique (header records capacity p q : ℕ)
+    (hp : header + records + p = capacity)
+    (hq : header + records + q = capacity) : p = q :=
+  Nat.add_left_cancel (hp.trans hq.symm)
+
+-- Bit ranges for a modern unit, its group key and the trailer.
+theorem unit_key_bound (j n : ℕ) (hj : j < n) :
+    161 + 60*j + 16 < 161 + 60*j + 30 ∧
+    161 + 60*j + 30 ≤ 161 + 60*n := by
+  have h : j + 1 ≤ n := hj
+  constructor <;> linarith
+
 end Downlink

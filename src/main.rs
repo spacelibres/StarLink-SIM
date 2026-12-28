@@ -766,11 +766,12 @@ fn main() -> anyhow::Result<()> {
             "edge":"separate from replay counts, Legacy leading PSS incomplete, UT last body truncated",
             "signal_ends":"Legacy onset by Eq. 17, nu=[0.01,0.02,0.04], fixed point (1+i)/sqrt(2)",
             "periodic":"UT E067 signed period 60, independent phase test before refinement",
-            "iq":"v4.bin interleaved little-endian f32 I/Q, states in order followed by edge, observed pairs each"},
+            "iq":"v5.bin interleaved little-endian f32 I/Q, states in order followed by edge, observed pairs each"},
             "virtual_lanes":if captures.len()==2 {(0..8).map(|i|{
                 let(c,ms)=replay::cursor(&captures,i,0.);
                 serde_json::json!({"lane":i+1,"source":c.profile.spec().0,"offset_ms":ms,"period_ms":c.duration_ms})
             }).collect::<Vec<_>>()}else{vec![]},
+            "broadcast":{"offsets":"bytes from M5 start, stop exclusive; bit ranges relative to each record LSB first","unmapped":"unassigned bit ranges, not a measure of semantic understanding","fine_candidate":"unconfirmed in 56-bit legacy units","footer":"60-bit format only, high bit meaning unresolved"},
             "ofdm":{"table_sha256":starlink_sim::ofdm::TABLE_SHA,"graph_sha256":starlink_sim::ofdm::GRAPH_SHA,
             "intervals":"non-pilot resources, zero-based [start,stop)",
             "tail_db_re_h1":"mean equalized power in unmapped suffix relative to mean H1 MCS5 power, dB",

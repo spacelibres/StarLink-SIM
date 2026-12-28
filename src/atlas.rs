@@ -33,7 +33,7 @@ impl Atlas {
                 .and_then(|s| s.parse::<usize>().ok())
                 .unwrap_or(4)
                 .saturating_sub(1),
-            active: (0, 0, 0),
+            active: (usize::MAX, 0, 0),
             page: 0,
             records: crate::flag("--records"),
             zoom: false,
@@ -524,6 +524,271 @@ fn inspect(d: &Canvas, f: &Frame, id: usize, focus: Option<usize>) {
     );
 }
 
+fn show_broadcast(
+    d: &Canvas,
+    f: &Frame,
+    b: &starlink_sim::broadcast::Broadcast,
+    page: &mut usize,
+    step: i32,
+) {
+    use starlink_sim::broadcast::Detail;
+    let x = 1356.;
+    d.block(1336., 144., 568., 873., PANEL);
+    d.block(x, 162., 7., 30., MINT);
+    d.txt(
+        x + 20.,
+        177.,
+        25.,
+        FG,
+        d.l(
+            "02   M5   /   广播记录",
+            "02   M5   /   Broadcast",
+            "02   M5   /   Difusión",
+        ),
+    );
+    let mut values = vec![];
+    let mut gaps = vec![];
+    let mut info = vec![];
+    let mut table = vec![];
+    let mut unit_caption = String::new();
+    let t = &f.ofdm.clock;
+    if let (Some(k), Some(j)) = (t.countdown, t.groups) {
+        info.push((
+            if j == k.div_ceil(8) { MINT } else { GOLD },
+            format!(
+                "F {}    K {k}    J {j}    F+K {}",
+                t.counter,
+                t.counter + u64::from(k)
+            ),
+        ));
+    }
+    let dir = b.records[0].start;
+    table.push((MINT, "CRC24".to_string(), 0, dir));
+    for r in &b.records {
+        let label = match &r.detail {
+            Detail::State => format!("00  ID {}", f.id),
+            Detail::Entries {
+                count, common_word, ..
+            } => {
+                info.push((
+                    MINT,
+                    format!("08 5D    {count} × 8 B     LE32 {common_word}"),
+                ));
+                format!("08 5D  {count}×8")
+            }
+            Detail::Difference { delta } => {
+                info.push((
+                    GOLD,
+                    format!("02   Δ LE32 {delta:+}    F mod 4 = {}", t.counter % 4),
+                ));
+                format!("02  Δ{delta:+}")
+            }
+            Detail::Units {
+                counter,
+                delta,
+                width,
+                units,
+                groups,
+                footer,
+            } => {
+                unit_caption = format!(
+                    "{} × {} bit     {} {}     ΔF {delta:+}",
+                    units.len(),
+                    width,
+                    groups,
+                    d.l("组", "groups", "grupos")
+                );
+                for u in units {
+                    let tail = footer
+                        .get(u.group)
+                        .map_or("—".into(), |v| format!("{v:02X}"));
+                    values.push((
+                        if u.group % 2 == 0 { FG } else { MINT },
+                        format!(
+                            "{:5}    {:2}   {:2}   {:5}  {:3}    {tail}",
+                            u.bit, u.group, u.sequence, u.shared, u.fine_candidate
+                        ),
+                    ));
+                }
+                format!("{:02X}  F {counter}", r.tag)
+            }
+            Detail::Unknown => format!("{:02X}  ?", r.tag),
+        };
+        table.push((
+            if matches!(r.detail, Detail::Unknown) {
+                GOLD
+            } else {
+                FG
+            },
+            label,
+            r.start,
+            r.stop,
+        ));
+        for &(start, stop) in &r.unmapped {
+            gaps.push((
+                GOLD,
+                format!(
+                    "  {:02X}    [{start:5}, {stop:5})   {:5}",
+                    r.tag,
+                    stop - start
+                ),
+            ))
+        }
+    }
+    if let Some(items) = f.control.control_span.as_ref().and_then(|s| s.optional) {
+        for (i, (tag, id)) in items.into_iter().enumerate() {
+            let at = dir + 66 + 7 * i;
+            info.push((
+                FG,
+                format!(
+                    "00 / {}   [{at:3}, {:3})   {tag:02X}  {id:05}",
+                    i + 1,
+                    at + 7
+                ),
+            ));
+        }
+    }
+    table.push((
+        DIM,
+        d.l("零填充", "Zeros", "Ceros").into(),
+        b.padding_start,
+        f.control.expected,
+    ));
+    let split = 2 + values.len().div_ceil(10);
+    let pages = split + gaps.len().div_ceil(10);
+    *page = ((*page).min(pages - 1) as i32 + step).rem_euclid(pages as i32) as usize;
+    let p = *page;
+    let (title, heading, hint) = if p == 0 {
+        (
+            d.l(
+                "目录与记录边界",
+                "Directory and records",
+                "Directorio y registros",
+            ),
+            "Tag / field      [start, stop)    B",
+            d.l(
+                "目录 CRC24、总长度和零填充通过。",
+                "CRC24, capacity and zero fill verified.",
+                "CRC24, capacidad y relleno válidos.",
+            ),
+        )
+    } else if p == 1 {
+        (
+            d.l(
+                "内长与可选条目",
+                "Entries and lengths",
+                "Entradas y longitudes",
+            ),
+            "F / K / J     ·     Tag / value",
+            d.l(
+                "K 倒计数，J 分组数。00 条目显示标签和编号。",
+                "K countdown, J groups. 00 gives tag and ID.",
+                "K cuenta, J grupos. 00 indica etiqueta e ID.",
+            ),
+        )
+    } else if p < split {
+        (
+            d.l("单元与分组", "Units and groups", "Unidades y grupos"),
+            "  bit     G    S      K    f    T",
+            d.l(
+                "G 组，S 序号，K 共享值，f 候选，T 尾表。",
+                "G group, S index, K shared, f candidate, T tail.",
+                "G grupo, S orden, K común, f posible, T cola.",
+            ),
+        )
+    } else {
+        (
+            d.l(
+                "尚未归类的位段",
+                "Unmapped bit ranges",
+                "Bits sin clasificar",
+            ),
+            " Tag    [start, stop)      bits",
+            d.l(
+                "位偏移从每条记录起点算，每字节低位优先。",
+                "Bit offset from each record, LSB first.",
+                "Desde cada registro, bit bajo primero.",
+            ),
+        )
+    };
+    d.num(x, 229., 20., DIM, format!("ID {}    GPS {}", f.id, f.gps));
+    d.num(
+        x,
+        270.,
+        22.,
+        FG,
+        format!(
+            "F {}    {} × 128 = {} B",
+            f.ofdm.clock.counter, f.cw, f.control.expected
+        ),
+    );
+    d.line(x, 304., 1884., 304., 1., GRID);
+    d.txt(x, 345., 25., MINT, title);
+    if (2..split).contains(&p) {
+        d.num(x, 402., 20., FG, unit_caption);
+    } else {
+        d.txt(
+            x,
+            402.,
+            20.,
+            FG,
+            format!(
+                "{} {}      {} {} bit",
+                b.records.len(),
+                d.l("条记录", "records", "registros"),
+                d.l("待归类", "Unmapped", "Pendientes"),
+                b.unmapped_bits
+            ),
+        );
+    }
+    d.block(x, 446., 528., 42., PLOT);
+    d.num(x + 10., 467., 19., DIM, heading);
+    if p == 0 {
+        for (i, (c, label, a, z)) in table.iter().enumerate() {
+            let y = 516. + i as f32 * 49.;
+            d.txt(x + 10., y, 20., *c, label);
+            d.num(
+                x + 197.,
+                y,
+                20.,
+                *c,
+                format!("[{a:4}, {z:4})   {:4}", z - a),
+            );
+        }
+    } else {
+        let (rows, skip) = if p == 1 {
+            (&info, 0)
+        } else if p < split {
+            (&values, 10 * (p - 2))
+        } else {
+            (&gaps, 10 * (p - split))
+        };
+        for (i, (c, t)) in rows.iter().skip(skip).take(10).enumerate() {
+            d.num(x + 10., 510. + i as f32 * 36., 20., *c, t)
+        }
+    }
+    d.line(x, 862., 1884., 862., 1., GRID);
+    d.txt(x, 895., 18., DIM, hint);
+    d.txt(
+        x,
+        930.,
+        18.,
+        GOLD,
+        d.l(
+            "翻页查看条目、单元和未归类位段。",
+            "Page through entries, units and unknown bits.",
+            "Ver entradas, unidades y bits pendientes.",
+        ),
+    );
+    pager(d, p, pages)
+}
+fn pager(d: &Canvas, page: usize, pages: usize) {
+    for (x, t) in [(1356., "‹"), (1560., "›")] {
+        d.block(x, 955., 60., 45., GRID);
+        d.mid(x + 30., 978., 29., MINT, t)
+    }
+    d.mid(1488., 978., 21., FG, format!("{} / {pages}", page + 1));
+}
 fn show_records(
     d: &Canvas,
     f: &Frame,
@@ -535,6 +800,9 @@ fn show_records(
     let r = &f.grid.regions[id];
     let x = 1356.;
     let control = r.kind == Kind::Control;
+    if control && let Some(b) = &f.broadcast {
+        return show_broadcast(d, f, b, page, step);
+    }
     d.block(1336., 144., 568., 873., PANEL);
     d.block(x, 162., 7., 30., color(r.kind));
     d.txt(
@@ -731,11 +999,7 @@ fn show_records(
             "Servicio sin identificar.",
         ),
     );
-    for (x, t) in [(1356., "‹"), (1560., "›")] {
-        d.block(x, 955., 60., 45., GRID);
-        d.mid(x + 30., 978., 29., MINT, t)
-    }
-    d.mid(1488., 978., 21., FG, format!("{} / {pages}", *page + 1));
+    pager(d, *page, pages)
 }
 
 impl App {
@@ -1166,8 +1430,15 @@ impl App {
         };
         let active = (state.source, state.frame, state.region);
         if state.active != active {
+            state.page = if state.active.0 == usize::MAX {
+                arg("--page")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(1)
+                    .saturating_sub(1)
+            } else {
+                0
+            };
             state.active = active;
-            state.page = 0
         }
         if let Some(l) = layout {
             let y = if state.records { 955. } else { 154. };

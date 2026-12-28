@@ -1,3 +1,4 @@
+pub mod broadcast;
 pub mod grid;
 pub mod ofdm;
 pub mod records;
@@ -49,6 +50,7 @@ pub struct Frame {
     pub cfo_hz: f64,
     pub sampling_scale: f64,
     pub ofdm: ofdm::Physical,
+    pub broadcast: Option<broadcast::Broadcast>,
     pub control: records::Layout,
     pub grid: grid::Grid,
 }
@@ -93,6 +95,7 @@ pub fn analyze(iq: &[C], full_scale: f64) -> (Vec<Vec<f32>>, Vec<f32>) {
 // Only report a unique candidate on the WGS84 surface.
 struct Calibration {
     ground: Option<[f64; 2]>,
+    broadcast: Option<broadcast::Broadcast>,
     layout: records::Layout,
     gain: Vec<C>,
     clock: ofdm::Clock,
@@ -142,11 +145,17 @@ fn calibrate(h: &frontend::H1Result, q: u32, dir: usize) -> Result<Calibration> 
         layout.directory.as_ref().is_some_and(|d| d.length == dir),
         "control directory"
     );
+    let clock = ofdm::clock(&bytes[dir..], unique.map(|v| v.1))?;
+    let broadcast = layout
+        .control_span
+        .as_ref()
+        .and_then(|s| broadcast::decode(&bytes, s, clock.counter));
     Ok(Calibration {
+        broadcast,
         layout,
         ground: unique.map(|v| v.0),
         gain,
-        clock: ofdm::clock(&bytes[dir..], unique.map(|v| v.1))?,
+        clock,
     })
 }
 
@@ -186,6 +195,7 @@ fn frame(
         reference.clock,
     )?;
     Ok(Frame {
+        broadcast: reference.broadcast,
         control: reference.layout,
         grid: grid::Grid::build(&h, &ofdm, ut)?,
         ofdm,
@@ -244,14 +254,14 @@ pub fn load(root: &Path, profile: Profile, rebuild: bool) -> Result<Capture> {
         format!("{:x}", digest.finalize()) == hash,
         "SHA-256 mismatch {name}"
     );
-    let cache = root.join(format!("{name}.v4.json"));
-    let side = root.join(format!("{name}.v4.bin"));
+    let cache = root.join(format!("{name}.v5.json"));
+    let side = root.join(format!("{name}.v5.bin"));
     let mut edge = None;
     let mut frames = vec![];
     let mut rejected = vec![];
     let expected = match profile {
-        Profile::Ut => "0d6e098e0c5f0536e2b45ed6dd9b434b67500e6b97d889beadaaa31ed503a69c",
-        Profile::Legacy => "d07e22c8454559b14cd4d74b5d9f18a0bffd629eb3089b6f08636041b6f1abb2",
+        Profile::Ut => "f77694c3d7d8cb81acdd29b280d6ba213757e6da14da5a0bf3bbb853e7252436",
+        Profile::Legacy => "e7fc533388d27bb644a49faa8c9505f09891cc744e9484d04b6e54c90ed0c883",
     };
     let saved = fs::read(&cache).unwrap_or_default();
     let mut fresh = true;
